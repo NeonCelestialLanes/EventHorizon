@@ -249,9 +249,12 @@ internal static class GameBoard
             TruthRound(app, ev, game, progress, round, compact: false);
 
         var ears = TwoTruths.Listening(app.Store);
-        Chrome.Muted(ears?.Game.InstanceId == game.InstanceId
-            ? "Listening for say, yell, party, and alliance. Points stay with you."
-            : "Two Truths listens while this game is open and hosting is on.");
+        var hearing = ears?.Game.InstanceId == game.InstanceId
+            && round is not null
+            && TriviaScore.Remaining(progress, round.RoundId, DateTimeOffset.Now) is > 0;
+        Chrome.Muted(hearing
+            ? "Listening for say, yell, party, and alliance while the timer runs. Points stay with you."
+            : "Two Truths hears answers only while this round's timer is running.");
         TruthHeard(app, ev, game, progress, round?.RoundId);
         Registration(app, ev, game, progress);
         Players(app, ev, game, progress);

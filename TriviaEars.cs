@@ -105,6 +105,9 @@ internal sealed class TriviaEars : IDisposable
         if (TriviaScore.IsCountdown(message))
             return;
 
+        if (TriviaScore.Remaining(progress, desk.Value.QuestionId ?? "", DateTimeOffset.Now) is not > 0)
+            return;
+
         if (name.Length == 0 && local)
             name = this.players.LocalPlayer?.Name.TextValue?.Trim() ?? "";
         if (name.Length == 0)
@@ -125,6 +128,9 @@ internal sealed class TriviaEars : IDisposable
         }
 
         if (TriviaScore.IsCountdown(message) || (round is not null && TwoTruths.IsAnswer(ev.Scripts, round, message)))
+            return;
+
+        if (round is null || TriviaScore.Remaining(progress, round.RoundId, DateTimeOffset.Now) is not > 0)
             return;
 
         if (name.Length == 0 && local)

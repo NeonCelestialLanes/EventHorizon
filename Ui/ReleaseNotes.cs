@@ -22,6 +22,23 @@ internal static class ReleaseNotes
     [
         new ReleaseNote
         {
+            Version = "1.0.8",
+            Title = "Answers count only while the timer runs.",
+            Sections =
+            [
+                new ReleaseSection
+                {
+                    Heading = "New",
+                    Lines =
+                    [
+                        "Trivia and Two Truths hear answers only while that timer is running.",
+                        "The sidebar says synced only when another planner is connected.",
+                    ],
+                },
+            ],
+        },
+        new ReleaseNote
+        {
             Version = "1.0.7",
             Title = "The live desk matches the new layout.",
             Sections =

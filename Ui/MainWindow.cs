@@ -143,7 +143,10 @@ internal sealed partial class MainWindow : Window
 
     private void SyncChip()
     {
-        var sharing = this.app.Sync is { Sharing: true };
+        var sync = this.app.Sync;
+        var connected = sync is { Sharing: true, Others: > 0 };
+        var waiting = sync is { Sharing: true, IsHost: true, Others: 0 };
+        var failed = sync is { Sharing: true } && !connected && !string.IsNullOrWhiteSpace(sync.Error);
         var width = Math.Max(1f, ImGui.GetContentRegionAvail().X);
         const float height = 36f;
         var spare = ImGui.GetContentRegionAvail().Y - height - 8f;
@@ -154,9 +157,9 @@ internal sealed partial class MainWindow : Window
         var draw = ImGui.GetWindowDrawList();
         draw.AddRectFilled(min, max, ImGui.GetColorU32(ThemeHolder.Panel), 10f);
         draw.AddRect(min, max, ImGui.GetColorU32(ThemeHolder.Border), 10f);
-        var dot = sharing ? ThemeHolder.Mint : ThemeHolder.Muted;
+        var dot = connected ? ThemeHolder.Mint : failed ? ThemeHolder.Red : ThemeHolder.Muted;
         draw.AddCircleFilled(min + new Vector2(16f, height * 0.5f), 4f, ImGui.GetColorU32(dot));
-        var label = sharing ? "Synced with planners" : "Not sharing yet";
+        var label = connected ? "Synced with planners" : failed ? "Not connected" : waiting ? "Waiting for a planner" : "Not sharing yet";
         var text = ImGui.CalcTextSize(label);
         draw.AddText(min + new Vector2(28f, (height - text.Y) * 0.5f), ImGui.GetColorU32(ThemeHolder.Muted), label);
         ImGui.Dummy(new Vector2(width, height));
