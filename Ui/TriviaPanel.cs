@@ -138,8 +138,8 @@ internal static class TriviaPanel
         var hearing = ears?.Game.InstanceId == game.InstanceId
             && TriviaScore.Remaining(progress, ears.Value.QuestionId ?? "", DateTimeOffset.Now) is > 0;
         Chrome.Muted(hearing
-            ? "Listening for say, yell, party, and alliance while the timer runs. Points stay with you."
-            : "Trivia hears answers only while this question's timer is running.");
+            ? "Listening while the timer runs. Only players who registered by tell are counted."
+            : "Trivia hears registered players only while this question's timer is running.");
         var search = app.Session.TriviaSearch;
         if (Chrome.Field("Find a player", search, value => app.Session.TriviaSearch = value ?? ""))
             _ = search;

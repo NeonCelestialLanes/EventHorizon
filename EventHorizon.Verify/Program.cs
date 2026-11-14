@@ -247,6 +247,10 @@ Check("trivia scores", () =>
     var otherNova = TriviaScore.Ensure(progress, "Nova", "Zalera");
     Require(nova.PlayerId != otherNova.PlayerId, "same name, different world");
     Require(TriviaScore.Ensure(progress, "nova", "sephirot").PlayerId == nova.PlayerId, "duplicate player");
+    TriviaScore.Hear(progress, "Rio", "Sephirot", "A", "q1");
+    Require(progress.Players.All(player => player.Name != "Rio"), "room chat does not join the roster");
+    TriviaScore.Hear(progress, "Nova", "Sephirot", "A", "q1");
+    Require(progress.Trivia?.Heard.Any(item => item.Name == "Nova") == true, "a registered tell is heard");
     Require(TriviaScore.Award(progress, "q1", nova.PlayerId) is null, "first point");
     Require(TriviaScore.Award(progress, "q1", otherNova.PlayerId) is not null, "second answer gets no point");
     Require(TriviaScore.Award(progress, "q2", nova.PlayerId) is null, "another question");

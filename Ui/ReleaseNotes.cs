@@ -22,6 +22,22 @@ internal static class ReleaseNotes
     [
         new ReleaseNote
         {
+            Version = "1.0.9",
+            Title = "Only a tell joins a game.",
+            Sections =
+            [
+                new ReleaseSection
+                {
+                    Heading = "New",
+                    Lines =
+                    [
+                        "Trivia and Two Truths only hear players who registered with a tell. Someone talking in the room is not added.",
+                    ],
+                },
+            ],
+        },
+        new ReleaseNote
+        {
             Version = "1.0.8",
             Title = "Answers count only while the timer runs.",
             Sections =

@@ -277,6 +277,20 @@ internal static class TriviaScore
         return added;
     }
 
+    public static PlayerRecord? Registered(GameProgress progress, string name, string? world)
+    {
+        var person = name.Trim();
+        if (person.Length == 0)
+            return null;
+
+        var home = string.IsNullOrWhiteSpace(world) ? null : world.Trim();
+        return progress.Players.FirstOrDefault(player =>
+            string.Equals(player.Name.Trim(), person, StringComparison.OrdinalIgnoreCase)
+            && (home is null
+                || string.IsNullOrWhiteSpace(player.World)
+                || string.Equals(player.World.Trim(), home, StringComparison.OrdinalIgnoreCase)));
+    }
+
     public static void Hear(GameProgress progress, string name, string? world, string message, string? questionId)
     {
         var text = message.Trim();
@@ -285,7 +299,9 @@ internal static class TriviaScore
         if (text.Length > 240)
             text = text[..240];
 
-        var player = Ensure(progress, name, world);
+        var player = Registered(progress, name, world);
+        if (player is null)
+            return;
         var desk = Desk(progress);
         var order = desk.Heard.Count == 0 ? 1 : desk.Heard.Max(item => item.Order) + 1;
         desk.Heard.Add(new TriviaHeard

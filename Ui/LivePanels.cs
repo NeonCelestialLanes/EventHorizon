@@ -253,8 +253,8 @@ internal static class GameBoard
             && round is not null
             && TriviaScore.Remaining(progress, round.RoundId, DateTimeOffset.Now) is > 0;
         Chrome.Muted(hearing
-            ? "Listening for say, yell, party, and alliance while the timer runs. Points stay with you."
-            : "Two Truths hears answers only while this round's timer is running.");
+            ? "Listening while the timer runs. Only players who registered by tell are counted."
+            : "Two Truths hears registered players only while this round's timer is running.");
         TruthHeard(app, ev, game, progress, round?.RoundId);
         Registration(app, ev, game, progress);
         Players(app, ev, game, progress);

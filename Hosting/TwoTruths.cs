@@ -222,7 +222,9 @@ internal static class TwoTruths
         if (text.Length > 240)
             text = text[..240];
 
-        var player = TriviaScore.Ensure(progress, name, world);
+        var player = TriviaScore.Registered(progress, name, world);
+        if (player is null)
+            return;
         var desk = TriviaScore.Desk(progress);
         var order = desk.Heard.Count == 0 ? 1 : desk.Heard.Max(item => item.Order) + 1;
         desk.Heard.Add(new TriviaHeard
