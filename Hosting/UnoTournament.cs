@@ -179,7 +179,7 @@ internal static class UnoTournament
         if (game.Tournament is not null)
         {
             game.Tournament.Matches.Clear();
-            game.Tournament.Seats = 2;
+            game.Tournament.Seats = 6;
         }
     }
 

@@ -9,7 +9,7 @@ internal static class UnoPanel
 {
     public static void Draw(HorizonApp app, EventDocument ev, GameInstance game, GameProgress progress)
     {
-        game.Tournament ??= new TournamentBoard { Format = "SingleElimination", Seats = 2 };
+        game.Tournament ??= new TournamentBoard { Format = "SingleElimination", Seats = 6 };
         var board = game.Tournament;
         board.Normalize();
         Chrome.Section("Uno tournament");
@@ -100,12 +100,16 @@ internal static class UnoPanel
         ImGui.Spacing();
         if (Chrome.Accent("Generate bracket"))
         {
-            var message = HostController.BuildDuelBracket(game, HostController.EditGame(app.Store.StateFor(ev.EventId), game.InstanceId));
+            game.Tournament ??= new TournamentBoard { Format = "SingleElimination", Seats = 6 };
+            game.Tournament.Seats = 6;
+            var playing = HostController.EditGame(app.Store.StateFor(ev.EventId), game.InstanceId);
+            var message = HostController.BuildBracket(game, playing, labeled: true);
             if (message is null)
             {
+                playing.RegistrationOpen = false;
                 app.Store.MarkEvent(ev.EventId);
                 app.Store.MarkState(ev.EventId);
-                app.Note("The Uno bracket is ready. Registration is closed.");
+                app.Note("The Uno bracket is ready. Tables are split as evenly as possible, with no more than six at a table. Registration is closed.");
             }
             else
             {

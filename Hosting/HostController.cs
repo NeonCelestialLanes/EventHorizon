@@ -251,13 +251,17 @@ internal static class HostController
         progress.Players = progress.Players.OrderBy(player => player.Eliminated).ToList();
     }
 
-    public static string? BuildBracket(GameInstance game, GameProgress progress)
+    public static string? BuildBracket(GameInstance game, GameProgress progress, bool labeled = false)
     {
         game.Tournament ??= new TournamentBoard();
         var board = game.Tournament;
         board.Normalize();
         var seats = board.Seats;
-        var names = progress.Players.Where(player => !player.Eliminated && !string.IsNullOrWhiteSpace(player.Name)).Select(player => player.Name.Trim()).ToList();
+        var names = progress.Players.Where(player => !player.Eliminated && !string.IsNullOrWhiteSpace(player.Name)).Select(player =>
+        {
+            var name = player.Name.Trim();
+            return labeled ? UnoTournament.Label(name, player.World) : name;
+        }).ToList();
         if (names.Count < 2)
             return "Add at least two players before making the bracket.";
 
@@ -527,14 +531,25 @@ internal static class HostController
     private static List<List<T>> GroupsOf<T>(List<T> items, int seats)
     {
         var groups = new List<List<T>>();
-        for (var index = 0; index < items.Count; index += seats)
-            groups.Add(items.GetRange(index, Math.Min(seats, items.Count - index)));
+        if (items.Count == 0)
+            return groups;
 
-        if (groups.Count > 1 && groups[^1].Count == 1 && groups[^2].Count > 2)
+        seats = Math.Max(2, seats);
+        if (items.Count <= seats)
         {
-            var donor = groups[^2];
-            groups[^1].Insert(0, donor[^1]);
-            donor.RemoveAt(donor.Count - 1);
+            groups.Add(items.ToList());
+            return groups;
+        }
+
+        var tables = (items.Count + seats - 1) / seats;
+        var size = items.Count / tables;
+        var extra = items.Count % tables;
+        var index = 0;
+        for (var table = 0; table < tables; table++)
+        {
+            var count = size + (table < extra ? 1 : 0);
+            groups.Add(items.GetRange(index, count));
+            index += count;
         }
 
         return groups;

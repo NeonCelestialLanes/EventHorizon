@@ -100,7 +100,9 @@ The clock can suggest which activity looks current. It never marks one complete.
 
 **Teleport** sends you to the venue's world, district, ward, and plot through Lifestream. Lifestream has to be enabled. A venue with no ward and plot does not teleport.
 
-On a tournament game, add the players, set how many sit at a table, and press **Make bracket**. Click a name when that table finishes. The plugin records the winner. It does not deal cards.
+On a tournament game, add the players, set how many sit at a table, and press **Make bracket**. Tables split as evenly as they can, and no table is larger than the number you set. Uno uses six as that cap: six players stay together, and seven become a table of four and a table of three. Click a name when that table finishes. The plugin records the winner. It does not deal cards.
+
+Trivia and Two Truths only score players who registered with a tell, and only while that question's timer is running.
 
 **Reset party** clears live progress and puts the event back to Ready. The schedule, scripts, and games stay. It asks first and keeps a backup.
 

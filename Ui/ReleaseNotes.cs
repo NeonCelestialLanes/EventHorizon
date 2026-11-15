@@ -22,6 +22,23 @@ internal static class ReleaseNotes
     [
         new ReleaseNote
         {
+            Version = "1.0.10",
+            Title = "Uno tables split evenly.",
+            Sections =
+            [
+                new ReleaseSection
+                {
+                    Heading = "New",
+                    Lines =
+                    [
+                        "Uno seats up to six at a table and splits the room as evenly as it can.",
+                        "Seven players become tables of four and three. Six stay at one table.",
+                    ],
+                },
+            ],
+        },
+        new ReleaseNote
+        {
             Version = "1.0.9",
             Title = "Only a tell joins a game.",
             Sections =

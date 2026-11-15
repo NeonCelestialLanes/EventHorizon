@@ -13,7 +13,7 @@
   "hostNotes": "Other table games can use this same template. Change the name and the rules.",
   "tournament": {
     "format": "SingleElimination",
-    "seats": 2,
+    "seats": 6,
     "matches": []
   },
   "rounds": []

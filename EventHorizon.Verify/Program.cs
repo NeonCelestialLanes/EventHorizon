@@ -72,6 +72,21 @@ Check("uno bracket", () =>
     HostController.RecordWinner(progress, board, other, other.Players[0]);
     HostController.RecordWinner(progress, board, final, first.Players[0]);
     Require(progress.Winners.Count == 1 && progress.Winners[0] == first.Players[0], "final names the winner");
+
+    var six = new GameInstance { InstanceId = "gme-uno-six", Formats = [GameFormat.Tournament], Tournament = new TournamentBoard { Seats = 6 } };
+    var table = new GameProgress();
+    foreach (var name in new[] { "Ana", "Bea", "Cal", "Dee", "Eve", "Fay" })
+        HostController.AddPlayer(table, name);
+    Require(HostController.BuildBracket(six, table) is null, "six players");
+    Require(six.Tournament!.Seats == 6 && six.Tournament.Matches.Count == 1 && six.Tournament.Matches[0].Players.Count == 6, "one table of six");
+
+    var uneven = new GameInstance { InstanceId = "gme-uno-seven", Formats = [GameFormat.Tournament], Tournament = new TournamentBoard { Seats = 6 } };
+    var seven = new GameProgress();
+    foreach (var name in new[] { "Ana", "Bea", "Cal", "Dee", "Eve", "Fay", "Gia" })
+        HostController.AddPlayer(seven, name);
+    Require(HostController.BuildBracket(uneven, seven) is null, "seven players");
+    var sizes = uneven.Tournament!.Matches.Where(match => match.Round == 1).Select(match => match.Players.Count).OrderBy(count => count).ToList();
+    Require(sizes.Count == 2 && sizes[0] == 3 && sizes[1] == 4, "seven players split 3 and 4");
 });
 
 Check("uno registration", () =>
