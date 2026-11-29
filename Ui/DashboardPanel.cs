@@ -12,7 +12,7 @@ internal static class DashboardPanel
     public static void Draw(HorizonApp app)
     {
         var selected = app.Store.SelectedEvent();
-        if (selected is not null)
+        if (selected is not null && selected.Status != EventStatus.Archived)
             Active(app, selected);
 
         SyncPanel.Draw(app);
@@ -37,11 +37,23 @@ internal static class DashboardPanel
         var gap = 12f;
         var columns = Math.Max(1, (int)((avail + gap) / 312f));
         var width = (avail - (gap * (columns - 1))) / columns;
+        var rowLeft = ImGui.GetCursorScreenPos().X;
+        var rowBottom = ImGui.GetCursorScreenPos().Y;
         for (var index = 0; index < events.Count; index++)
         {
-            if (index % columns != 0)
+            if (index % columns == 0)
+            {
+                if (index > 0)
+                    ImGui.SetCursorScreenPos(new Vector2(rowLeft, rowBottom + gap));
+                rowBottom = ImGui.GetCursorScreenPos().Y;
+            }
+            else
+            {
                 ImGui.SameLine(0f, gap);
+            }
+
             Card(app, events[index], width);
+            rowBottom = Math.Max(rowBottom, ImGui.GetItemRectMax().Y);
         }
     }
 
@@ -60,10 +72,8 @@ internal static class DashboardPanel
         var meta = EventClock.FormatDate(ev.Date) + "  ·  " + EventClock.FormatClock(ev.Date, ev.StartTime, ev.Timezone) + "  ·  " + Labels.Location(ev);
         var metaHeight = ImGui.CalcTextSize(meta, false, inner).Y;
         var lines = next is null ? 3 : 4;
-        var height = (style.WindowPadding.Y * 2f) + (line * (lines + 1)) + metaHeight + 8f + button + 36f;
-        var buttonRow = PillWidth(style, "Enter Live Host Mode") + PillWidth(style, "Teleport") + PillWidth(style, "Reset party") + (style.ItemSpacing.X * 2f);
-        if (buttonRow > inner)
-            height += button + style.ItemSpacing.Y;
+        var rows = Chrome.ButtonRows(inner, "Enter Live Host Mode", "Teleport to venue", "Reset party", "End party", ev.Status == EventStatus.Archived ? "Unarchive" : "Archive party");
+        var height = (style.WindowPadding.Y * 2f) + (line * (lines + 1)) + metaHeight + 8f + (button * rows) + (style.ItemSpacing.Y * (rows - 1)) + 36f;
         ImGui.BeginChild("eh-active", new Vector2(0, height), true);
         ImGui.TextUnformatted(ev.EventName);
         ImGui.SameLine();
@@ -97,28 +107,27 @@ internal static class DashboardPanel
         }
 
         if (Chrome.Accent("Enter Live Host Mode"))
-            app.StartHosting(openWindow: true);
-        ImGui.SameLine();
+            app.StartHosting(openWindow: false);
+        Chrome.Beside("Teleport to venue");
         EventActions.TeleportButton(app, ev, "dash");
-        ImGui.SameLine();
+        Chrome.Beside("Reset party");
         EventActions.ResetButton(app, ev);
+        Chrome.Beside("End party");
+        EventActions.EndButton(app, ev);
+        Chrome.Beside(ev.Status == EventStatus.Archived ? "Unarchive" : "Archive party");
+        EventActions.ArchiveButton(app, ev);
         ImGui.EndChild();
         ImGui.Spacing();
     }
 
+    private static readonly Dictionary<string, float> cardHeights = new();
+
     private static void Card(HorizonApp app, EventDocument ev, float width)
     {
-        var style = ImGui.GetStyle();
-        var line = ImGui.GetTextLineHeightWithSpacing();
-        var button = ImGui.GetTextLineHeight() + Math.Max(14f, style.FramePadding.Y * 2f);
-        var inner = Math.Max(40f, width - (style.WindowPadding.X * 2f));
-        var location = Labels.Location(ev);
-        var locationHeight = ImGui.CalcTextSize(string.IsNullOrWhiteSpace(location) ? " " : location, false, inner).Y;
-        var height = (style.WindowPadding.Y * 2f) + (line * 5f) + locationHeight + button + 28f;
-        var buttonRow = PillWidth(style, "Open") + PillWidth(style, "Teleport") + PillWidth(style, "Delete event") + (style.ItemSpacing.X * 2f);
-        if (buttonRow > inner)
-            height += button + style.ItemSpacing.Y;
-        ImGui.BeginChild("card-" + ev.EventId, new Vector2(width, height), true);
+        cardHeights.TryGetValue(ev.EventId, out var height);
+        if (height < 80f)
+            height = 320f;
+        ImGui.BeginChild("card-" + ev.EventId, new Vector2(width, height), true, ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse);
         ImGui.TextUnformatted(ev.EventName);
         Chrome.Badge(Labels.Spaced(ev.Status.ToString()), ThemeService.Status(app.Theme.Current, ev.Status));
         ImGui.TextUnformatted(EventClock.FormatDate(ev.Date));
@@ -135,11 +144,13 @@ internal static class DashboardPanel
         ImGui.TextDisabled(EventClock.EventCountdown(ev, DateTimeOffset.Now) + "  ·  " + ScheduleOrder.Spoken(ev).Count + " activities");
         if (Chrome.Accent("Open"))
             app.Select(ev.EventId);
-        ImGui.SameLine();
+        Chrome.Beside("Teleport to venue");
         EventActions.TeleportButton(app, ev, "card");
-        ImGui.SameLine();
+        Chrome.Beside("Delete event");
         EventActions.DeleteButton(app, ev);
+        var used = ImGui.GetCursorPosY() + ImGui.GetStyle().WindowPadding.Y + 4f;
         ImGui.EndChild();
+        cardHeights[ev.EventId] = used;
     }
 
     private static float StableWidth()
@@ -148,12 +159,6 @@ internal static class DashboardPanel
         if (ImGui.GetScrollMaxY() <= 0f)
             width -= ImGui.GetStyle().ScrollbarSize;
         return Math.Max(40f, width);
-    }
-
-    private static float PillWidth(ImGuiStylePtr style, string label)
-    {
-        var padX = Math.Max(28f, style.FramePadding.X * 2f);
-        return ImGui.CalcTextSize(label).X + padX;
     }
 
     private static void Errors(HorizonApp app)
@@ -182,6 +187,10 @@ internal static class EventsPanel
             EventActions.TeleportButton(app, selected, "header");
             ImGui.SameLine();
             EventActions.ResetButton(app, selected);
+            ImGui.SameLine();
+            EventActions.EndButton(app, selected);
+            ImGui.SameLine();
+            EventActions.ArchiveButton(app, selected);
             ImGui.SameLine();
             EventActions.DeleteButton(app, selected);
             ImGui.Spacing();
@@ -242,20 +251,7 @@ internal static class EventsPanel
             }
 
             ImGui.SameLine();
-            if (ev.Status == EventStatus.Archived)
-            {
-                if (Chrome.Button("Unarchive"))
-                {
-                    ev.Status = EventStatus.Draft;
-                    app.Store.MarkEvent(ev.EventId);
-                    app.Store.SaveDirty();
-                }
-            }
-            else if (Chrome.Button("Archive"))
-            {
-                app.Store.Archive(ev.EventId);
-                app.Note("Archived " + ev.EventName + ".");
-            }
+            EventActions.ArchiveButton(app, ev);
 
             ImGui.SameLine();
             EventActions.DeleteButton(app, ev);

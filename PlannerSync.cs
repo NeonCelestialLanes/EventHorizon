@@ -100,6 +100,13 @@ internal sealed class PlannerSync : IDisposable
             return;
         }
 
+        if (this.IsHost && this.Sharing && host is null && string.Equals(this.Code, code, StringComparison.OrdinalIgnoreCase))
+        {
+            this.Error = null;
+            this.Status = "This computer already created " + Pretty(code) + ". The other planner enters it. Join is not used here.";
+            return;
+        }
+
         this.Stop();
         var tokenSource = new CancellationTokenSource();
         this.life = tokenSource;

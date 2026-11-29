@@ -59,24 +59,6 @@ internal static class LiveScriptView
         if (!string.IsNullOrWhiteSpace(directions) && !directions.StartsWith("Read this continued", StringComparison.Ordinal))
             ImGui.TextColored(ThemeHolder.Gold, directions);
 
-        LiveHostPanel.GameMenu(app, ev, state);
-
-        if (Chrome.Button("Previous activity"))
-        {
-            var previous = ScriptSpeech.PreviousActivity(ev, state);
-            if (previous is null)
-                app.Note("This is the first activity.");
-            else
-            {
-                HostController.StartActivity(ev, state, previous.ActivityId);
-                app.Store.MarkState(ev.EventId);
-            }
-        }
-
-        ImGui.SameLine();
-        if (Chrome.Button("Next activity"))
-            app.Advance();
-
         if (paragraphs.Count == 0)
         {
             Chrome.Muted("This activity has no script.");
@@ -85,41 +67,6 @@ internal static class LiveScriptView
 
         var cursor = Cursor(state, scriptId!);
         var current = Math.Clamp(cursor.Index, 0, paragraphs.Count - 1);
-        ImGui.TextDisabled("Paragraph " + (current + 1) + " of " + paragraphs.Count + ". Copied is not the same as sent.");
-
-        if (Chrome.Accent("Copy next"))
-            Copy(app, ev, state, scriptId!, paragraphs, current, advance: true);
-        ImGui.SameLine();
-        if (Chrome.Button("Copy previous"))
-            Copy(app, ev, state, scriptId!, paragraphs, Math.Max(0, current - 1), advance: false, stick: true);
-        ImGui.SameLine();
-        if (Chrome.Button("Copy current"))
-            Copy(app, ev, state, scriptId!, paragraphs, current, advance: false);
-        ImGui.SameLine();
-        if (Chrome.Button("Copy all"))
-        {
-            ImGui.SetClipboardText(string.Join("\n\n", paragraphs.SelectMany(paragraph => paragraph.Parts)));
-            app.Note("Copied all " + paragraphs.Count + " paragraphs.");
-        }
-
-        if (Chrome.Button("Mark paragraph as delivered"))
-        {
-            if (!cursor.Delivered.Contains(current))
-                cursor.Delivered.Add(current);
-            app.Store.MarkState(ev.EventId);
-            app.Note("Marked paragraph " + (current + 1) + " as delivered. Event Horizon did not send it.");
-        }
-
-        ImGui.SameLine();
-        if (Chrome.Button("Reset progress"))
-        {
-            cursor.Index = 0;
-            cursor.Copied.Clear();
-            cursor.Delivered.Clear();
-            app.Store.MarkState(ev.EventId);
-            app.Note("Script progress reset.");
-        }
-
         Chrome.Section("FFXIV chat announcements");
         for (var index = 0; index < paragraphs.Count; index++)
         {
@@ -137,7 +84,7 @@ internal static class LiveScriptView
             ImGui.TextWrapped(paragraph.Spoken);
             ImGui.PopStyleColor();
             if (paragraph.Split)
-                Chrome.Muted("This paragraph is longer than one yell (" + ChatLines.YellLimit + " characters, including /yell). Copy it in " + paragraph.Parts.Count + " parts. The spoken script is unchanged.");
+                Chrome.Muted("This paragraph is longer than one shout (" + ChatLines.YellLimit + " characters, including /sh). Copy it in " + paragraph.Parts.Count + " parts. The spoken script is unchanged.");
 
             for (var part = 0; part < paragraph.Parts.Count; part++)
             {

@@ -13,7 +13,7 @@ internal static class UnoPanel
         var board = game.Tournament;
         board.Normalize();
         Chrome.Section("Uno tournament");
-        Chrome.Muted("Players register by sending you a tell that says " + TellSignup.Word(game) + ". Capitalization does not matter. Nothing is sent back, and the prize is not handed out from here.");
+        Chrome.Muted("Players register by sending you a tell that includes " + TellSignup.Word(game) + ". Capitals and lowercase both count. Nothing is sent back, and the prize is not handed out from here.");
 
         if (progress.Winners.Count == 1 && !string.IsNullOrWhiteSpace(progress.Winners[0]))
             Champion(app, ev, game, progress.Winners[0]);
@@ -48,13 +48,15 @@ internal static class UnoPanel
         if (!progress.RegistrationOpen && Chrome.Accent("Open registration"))
         {
             Edit(app, ev, game, edit => edit.RegistrationOpen = true);
-            app.Note("Registration is open. A tell that says " + TellSignup.Word(game) + " will add that character. Capitalization does not matter.");
+            app.Note("Registration is open. A tell that includes " + TellSignup.Word(game) + " will add that character. Capitals and lowercase both count.");
         }
         else if (progress.RegistrationOpen && Chrome.Button("Close registration"))
         {
             Edit(app, ev, game, edit => edit.RegistrationOpen = false);
             app.Note("Uno registration is closed.");
         }
+
+        TellWordBox.Shout(app, game);
 
         var name = app.Session.PlayerName;
         if (Chrome.Field("Character name", name, value => app.Session.PlayerName = value ?? ""))
@@ -117,8 +119,6 @@ internal static class UnoPanel
             }
         }
 
-        ImGui.SameLine();
-        ResetButton(app, ev, game);
     }
 
     private static void Bracket(HorizonApp app, EventDocument ev, GameInstance game, TournamentBoard board, GameProgress progress)
@@ -135,25 +135,6 @@ internal static class UnoPanel
 
         ImGui.Spacing();
         GameBoard.DrawBracket(app, ev, game, board, progress);
-        ImGui.Spacing();
-        ResetButton(app, ev, game);
-    }
-
-    private static void ResetButton(HorizonApp app, EventDocument ev, GameInstance game)
-    {
-        if (!Chrome.Tone("Reset tournament", ThemeHolder.Red))
-            return;
-
-        app.Ask("Reset this Uno tournament? The roster, the bracket, and the recorded results are cleared.", () =>
-        {
-            var state = app.Store.StateFor(ev.EventId);
-            var progress = HostController.EditGame(state, game.InstanceId);
-            UnoTournament.Reset(game, progress);
-            UnoTournament.LinkChampion(ev, game, progress, state);
-            app.Store.MarkEvent(ev.EventId);
-            app.Store.MarkState(ev.EventId);
-            app.Note("The Uno tournament was reset.");
-        });
     }
 
     private static void Edit(HorizonApp app, EventDocument ev, GameInstance game, Action<GameProgress> change)

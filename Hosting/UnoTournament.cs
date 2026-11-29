@@ -27,8 +27,7 @@ internal static class UnoTournament
 
     public static bool IsSignup(string? message)
     {
-        var text = (message ?? "").Trim();
-        return text.Equals("uno", StringComparison.OrdinalIgnoreCase);
+        return TellSignup.ContainsWord(message, "uno");
     }
 
     public static string Label(string name, string? world)
@@ -146,7 +145,7 @@ internal static class UnoTournament
     }
 
     public static string Announcement(string champion, string prize) =>
-        "/yell And there we have it! " + champion.Trim() + " is our Uno champion! They ran the whole bracket! Congratulations! You've just won " + prize.Trim() + "! Everybody get on your feet and give our winner a huge round of applause!";
+        "/sh And there we have it! " + champion.Trim() + " is our Uno champion! They ran the whole bracket! Congratulations! You've just won " + prize.Trim() + "! Everybody get on your feet and give our winner a huge round of applause!";
 
     public static void LinkChampion(EventDocument ev, GameInstance game, GameProgress progress, LiveEventState state)
     {

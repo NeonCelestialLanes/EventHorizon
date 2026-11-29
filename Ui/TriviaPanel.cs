@@ -1,3 +1,4 @@
+using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using EventHorizon.Hosting;
 using EventHorizon.Models;
@@ -12,7 +13,7 @@ internal static class TriviaPanel
         var current = TriviaScore.Current(game, progress);
         var rows = TriviaScore.Board(progress);
         var counts = TriviaScore.Progress(game, progress);
-        Chrome.Section("Trivia scoreboard");
+        Chrome.Section("Question");
         ImGui.TextUnformatted(TriviaScore.Heading(game, progress));
         ImGui.SameLine();
         ImGui.TextDisabled(counts.Done + " done  ·  " + counts.Left + " left");
@@ -20,15 +21,14 @@ internal static class TriviaPanel
 
         if (current is { } question)
             Question(app, ev, game, progress, question);
-        Copies(app, ev, game, rows, counts.Done, counts.Left);
-        People(app, ev, game, progress, current?.Id);
         Heard(app, ev, game, progress, current?.Id);
+        People(app, ev, game, progress, current?.Id);
         Board(app, ev, game, progress, rows);
+        Copies(app, ev, game, rows, counts.Done, counts.Left);
     }
 
     private static void Question(HorizonApp app, EventDocument ev, GameInstance game, GameProgress progress, TriviaQuestion question)
     {
-        Clock(app, ev, game, question.Id, app.Store.Config.UiScale);
         if (!string.IsNullOrWhiteSpace(question.Title))
             ImGui.TextColored(ThemeHolder.Accent, question.Title);
         if (!string.IsNullOrWhiteSpace(question.Prompt))
@@ -38,6 +38,10 @@ internal static class TriviaPanel
             ImGui.TextDisabled(string.Join("   ", round.Choices));
         ChatCopy.Button(app, "trivia-question-" + game.InstanceId + "-" + question.Id, TriviaScore.QuestionYell(game, progress, question), "Copy question", "This question is empty.");
 
+        ImGui.Spacing();
+        Clock(app, ev, game, question.Id, app.Store.Config.UiScale);
+
+        ImGui.Spacing();
         var revealed = HostController.IsRevealed(progress, question.Id);
         if (!revealed)
         {
@@ -54,6 +58,7 @@ internal static class TriviaPanel
                 Edit(app, ev, game, edit => HostController.Hide(edit, question.Id));
         }
 
+        ImGui.Spacing();
         var result = progress.Trivia?.Results.FirstOrDefault(item => item.QuestionId == question.Id);
         if (result is { Skipped: true })
             ImGui.TextDisabled("Skipped. No point.");
@@ -64,31 +69,37 @@ internal static class TriviaPanel
         }
         else
             ImGui.TextDisabled("No point yet.");
-        ImGui.SameLine();
-        if (Chrome.Button("Announce the point##" + question.Id))
-            AnnouncePoint(app, game, progress, question);
 
-        if (Chrome.Button("Previous question"))
-            Edit(app, ev, game, edit => TriviaScore.Move(game, edit, -1));
-        ImGui.SameLine();
-        if (Chrome.Button("Next question"))
-            Edit(app, ev, game, edit => TriviaScore.Move(game, edit, 1));
-        ImGui.SameLine();
         if (Chrome.Accent("Award 1 point"))
             Give(app, ev, game, question.Id, app.Session.TriviaPlayerId);
-        ImGui.SameLine();
+        Chrome.Beside("Announce the point");
+        if (Chrome.Button("Announce the point##" + question.Id))
+            AnnouncePoint(app, game, progress, question);
+        Chrome.Beside("Skip question");
         if (Chrome.Button("Skip question"))
             Try(app, ev, game, edit => TriviaScore.Skip(edit, question.Id));
-        if (result is { Skipped: true } && Chrome.Button("Restore question"))
-            Try(app, ev, game, edit => TriviaScore.Restore(edit, question.Id));
+        if (result is { Skipped: true })
+        {
+            Chrome.Beside("Restore question");
+            if (Chrome.Button("Restore question"))
+                Try(app, ev, game, edit => TriviaScore.Restore(edit, question.Id));
+        }
+
         if (result is { Skipped: false, PlayerId: not null } && !string.IsNullOrWhiteSpace(app.Session.TriviaPlayerId) && app.Session.TriviaPlayerId != result.PlayerId)
         {
-            ImGui.SameLine();
+            Chrome.Beside("Reassign point");
             if (Chrome.Button("Reassign point"))
                 GiveMove(app, ev, game, question.Id, app.Session.TriviaPlayerId);
         }
 
-        ImGui.SameLine();
+        ImGui.Spacing();
+        if (Chrome.Button("Previous question"))
+            Edit(app, ev, game, edit => TriviaScore.Move(game, edit, -1));
+        Chrome.Beside("Next question");
+        if (Chrome.Button("Next question"))
+            Edit(app, ev, game, edit => TriviaScore.Move(game, edit, 1));
+
+        ImGui.Spacing();
         if (Chrome.Button("End trivia"))
         {
             var state = app.Store.StateFor(ev.EventId);
@@ -125,7 +136,7 @@ internal static class TriviaPanel
             else
             {
                 Edit(app, ev, game, edit => edit.RegistrationOpen = true);
-                app.Note("Registration is open. A tell that says " + word + " will add that character. Capitalization does not matter.");
+                app.Note("Registration is open. A tell that includes " + word + " will add that character. Capitals and lowercase both count.");
             }
         }
         else if (progress.RegistrationOpen && Chrome.Button("Close registration"))
@@ -133,6 +144,8 @@ internal static class TriviaPanel
             Edit(app, ev, game, edit => edit.RegistrationOpen = false);
             app.Note("Registration is closed.");
         }
+
+        TellWordBox.Shout(app, game);
 
         var ears = TriviaScore.Listening(app.Store);
         var hearing = ears?.Game.InstanceId == game.InstanceId
@@ -146,16 +159,11 @@ internal static class TriviaPanel
         var name = app.Session.TriviaName;
         if (Chrome.Field("Character name", name, value => app.Session.TriviaName = value ?? ""))
             _ = name;
-        var world = app.Session.TriviaWorld;
-        if (Chrome.Field("World", world, value => app.Session.TriviaWorld = value ?? ""))
-            _ = world;
         if (Chrome.Button("Add player") && !string.IsNullOrWhiteSpace(app.Session.TriviaName))
         {
             var person = app.Session.TriviaName;
-            var home = app.Session.TriviaWorld;
-            Edit(app, ev, game, edit => TriviaScore.Ensure(edit, person, home));
+            Edit(app, ev, game, edit => TriviaScore.Ensure(edit, person, null));
             app.Session.TriviaName = "";
-            app.Session.TriviaWorld = "";
         }
 
         var needle = app.Session.TriviaSearch.Trim();
@@ -175,13 +183,36 @@ internal static class TriviaPanel
         ImGui.SameLine();
         if (Chrome.Button("Undo last point"))
             Try(app, ev, game, edit => TriviaScore.Undo(edit));
-        ImGui.SameLine();
-        if (Chrome.Button("Add 1 manual point") && app.Session.TriviaPlayerId is not null)
+
+        var confirming = app.Session.ManualPointId is not null && app.Session.ManualPointId == app.Session.TriviaPlayerId;
+        if (!confirming)
         {
-            var playerId = app.Session.TriviaPlayerId;
-            app.Ask("Add 1 point that is not tied to a question?", () =>
-                Try(app, ev, game, edit => TriviaScore.Adjust(edit, playerId, 1)));
+            ImGui.SameLine();
+            if (Chrome.Button("Add 1 manual point") && app.Session.TriviaPlayerId is not null)
+                app.Session.ManualPointId = app.Session.TriviaPlayerId;
+            return;
         }
+
+        var who = "this player";
+        foreach (var row in TriviaScore.Board(progress))
+        {
+            if (row.PlayerId != app.Session.TriviaPlayerId)
+                continue;
+            who = row.Label;
+            break;
+        }
+        ImGui.Spacing();
+        ImGui.TextWrapped("Add 1 point for " + who + " that is not tied to a question?");
+        if (Chrome.Accent("Add point"))
+        {
+            var playerId = app.Session.TriviaPlayerId!;
+            app.Session.ManualPointId = null;
+            Try(app, ev, game, edit => TriviaScore.Adjust(edit, playerId, 1));
+        }
+
+        ImGui.SameLine();
+        if (Chrome.Button("Cancel"))
+            app.Session.ManualPointId = null;
     }
 
     private static void Heard(HorizonApp app, EventDocument ev, GameInstance game, GameProgress progress, string? questionId)
@@ -198,36 +229,23 @@ internal static class TriviaPanel
             return;
         }
 
-        ImGui.BeginChild("trivia-heard", new System.Numerics.Vector2(0, 140), true);
-        foreach (var item in shown)
+        AnswerRows.Draw("trivia-heard", shown, "Award", item =>
         {
-            ImGui.PushID(item.Order);
-            ImGui.TextDisabled(item.Order.ToString());
-            ImGui.SameLine();
-            ImGui.TextUnformatted(UnoTournament.Label(item.Name, item.World));
-            ImGui.SameLine();
-            if (Chrome.Button("Award"))
+            var target = item.QuestionId ?? questionId;
+            if (target is null)
             {
-                var target = item.QuestionId ?? questionId;
-                if (target is null)
-                    app.Fail("Open a question before awarding a point.");
-                else
-                {
-                    string? playerId = null;
-                    Edit(app, ev, game, edit => playerId = TriviaScore.Ensure(edit, item.Name, item.World).PlayerId);
-                    if (playerId is not null)
-                    {
-                        app.Session.TriviaPlayerId = playerId;
-                        Give(app, ev, game, target, playerId);
-                    }
-                }
+                app.Fail("Open a question before awarding a point.");
+                return;
             }
 
-            ImGui.TextWrapped(item.Message);
-            ImGui.PopID();
-        }
+            string? playerId = null;
+            Edit(app, ev, game, edit => playerId = TriviaScore.Ensure(edit, item.Name, item.World).PlayerId);
+            if (playerId is null)
+                return;
 
-        ImGui.EndChild();
+            app.Session.TriviaPlayerId = playerId;
+            Give(app, ev, game, target, playerId);
+        });
     }
 
     private static void Board(HorizonApp app, EventDocument ev, GameInstance game, GameProgress progress, IReadOnlyList<TriviaRow> rows)
@@ -324,7 +342,7 @@ internal static class TriviaPanel
         }
 
         if (lines.Any(line => line.Length > TriviaScore.YellLimit))
-            ImGui.TextDisabled("One yell is longer than chat allows. The names were not shortened.");
+            ImGui.TextDisabled("One shout is longer than chat allows. The names were not shortened.");
         ChatCopy.Button(app, key, lines, label, "There are no scores to copy yet.");
     }
 
@@ -342,7 +360,7 @@ internal static class TriviaPanel
         if (owned)
             YellCountdown(app, key!, live, questionId, now);
 
-        var clock = owned
+        var clock = running
             ? TriviaScore.ReadClock(live, questionId, now)
             : TriviaScore.ReadClock(new GameProgress(), questionId, now);
         var boost = clock.Final ? 2.8f : clock.Done ? 2.2f : 1.8f;
@@ -350,15 +368,15 @@ internal static class TriviaPanel
         var color = clock.Final || clock.Done ? ThemeHolder.Pink : ThemeHolder.Gold;
         ImGui.TextColored(color, clock.Label);
         ImGui.SetWindowFontScale(fontScale);
-        if (!owned)
+        if (!running)
             ImGui.TextDisabled("The timer starts when this " + pasted + " is pasted in chat.");
         else if (clock.Final)
             ImGui.TextDisabled("Last three seconds");
         else if (clock.Done)
             ImGui.TextDisabled("Time is up");
-        ImGui.TextDisabled("Yells last call at 15 seconds, then 3 at 10, 2 at 6, and 1 at 2.");
+        ImGui.TextDisabled("Shouts last call at 15 seconds, then 3 at 10, 2 at 6, and 1 at 2.");
         if (app.Sync is { Sharing: true } && running && !owned)
-            ImGui.TextDisabled("Start the timer to yell the countdown from this computer.");
+            ImGui.TextDisabled("Start the timer to shout the countdown from this computer.");
         if (Chrome.Button((owned && !clock.Done ? "Restart timer##" : "Start timer##") + questionId))
         {
             var restartedAt = DateTimeOffset.Now;
@@ -385,7 +403,7 @@ internal static class TriviaPanel
         }
         catch (Exception ex)
         {
-            app.Log.Error(ex, "Could not yell the trivia countdown.");
+            app.Log.Error(ex, "Could not shout the trivia countdown.");
             app.Fail(ex.Message);
         }
     }
@@ -414,11 +432,11 @@ internal static class TriviaPanel
         {
             foreach (var line in lines)
                 CrowdYell.Send(line);
-            app.Note("Announced in yell.");
+            app.Note("Announced in shout.");
         }
         catch (Exception ex)
         {
-            app.Log.Error(ex, "Could not yell the trivia point.");
+            app.Log.Error(ex, "Could not shout the trivia point.");
             app.Fail(ex.Message);
         }
     }
@@ -455,5 +473,57 @@ internal static class TriviaPanel
         var progress = HostController.EditGame(state, game.InstanceId);
         change(progress);
         app.Store.MarkState(ev.EventId);
+    }
+}
+
+internal static class AnswerRows
+{
+    public static void Draw(string id, IReadOnlyList<TriviaHeard> items, string action, Action<TriviaHeard> award)
+    {
+        var line = ImGui.GetFrameHeightWithSpacing();
+        var flags = ImGuiTableFlags.RowBg | ImGuiTableFlags.BordersInnerV | ImGuiTableFlags.PadOuterX | ImGuiTableFlags.SizingStretchProp;
+        var height = 0f;
+        if (items.Count > 8)
+        {
+            flags |= ImGuiTableFlags.ScrollY;
+            height = line * 9f;
+        }
+
+        if (!ImGui.BeginTable(id, 4, flags, new Vector2(0f, height)))
+            return;
+
+        ImGui.TableSetupColumn("#", ImGuiTableColumnFlags.WidthFixed, 36f);
+        ImGui.TableSetupColumn("Player", ImGuiTableColumnFlags.WidthStretch, 0.42f);
+        ImGui.TableSetupColumn("Answer", ImGuiTableColumnFlags.WidthStretch, 0.58f);
+        ImGui.TableSetupColumn("##award", ImGuiTableColumnFlags.WidthFixed, Math.Max(76f, ImGui.CalcTextSize(action).X + 28f));
+        ImGui.TableHeadersRow();
+        for (var index = 0; index < items.Count; index++)
+        {
+            var item = items[index];
+            ImGui.TableNextRow();
+            ImGui.PushID(index);
+            ImGui.TableNextColumn();
+            Cell(item.Order.ToString(), ThemeHolder.Muted);
+            ImGui.TableNextColumn();
+            Cell(UnoTournament.Label(item.Name, item.World), ThemeHolder.Text);
+            ImGui.TableNextColumn();
+            var message = (item.Message ?? "").Replace('\r', ' ').Replace('\n', ' ').Trim();
+            Cell(message.Length == 0 ? "—" : message, ThemeHolder.Mint);
+            ImGui.TableNextColumn();
+            if (ImGui.Button(action))
+                award(item);
+            ImGui.PopID();
+        }
+
+        ImGui.EndTable();
+    }
+
+    private static void Cell(string text, Vector4 color)
+    {
+        ImGui.AlignTextToFramePadding();
+        var wrap = ImGui.GetCursorPos().X + Math.Max(8f, ImGui.GetContentRegionAvail().X);
+        ImGui.PushTextWrapPos(wrap);
+        ImGui.TextColored(color, text);
+        ImGui.PopTextWrapPos();
     }
 }

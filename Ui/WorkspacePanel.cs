@@ -148,6 +148,10 @@ internal static class WorkspacePanel
         ImGui.SameLine();
         EventActions.ResetButton(app, ev);
         ImGui.SameLine();
+        EventActions.EndButton(app, ev);
+        ImGui.SameLine();
+        EventActions.ArchiveButton(app, ev);
+        ImGui.SameLine();
         EventActions.DeleteButton(app, ev);
     }
 }
@@ -182,6 +186,45 @@ internal static class EventActions
         app.Travel.Go(app, ev.Venue);
     }
 
+    public static void ArchiveButton(HorizonApp app, EventDocument ev)
+    {
+        var archived = ev.Status == EventStatus.Archived;
+        if (!Chrome.Button(archived ? "Unarchive" : "Archive party"))
+            return;
+
+        var id = ev.EventId;
+        var name = ev.EventName;
+        if (archived)
+        {
+            app.Store.Unarchive(id);
+            app.Note(name + " is back with the other parties.");
+            return;
+        }
+
+        app.Store.Archive(id);
+        app.Session.DueCueId = null;
+        app.Note("Archived " + name + ".");
+    }
+
+    public static void EndButton(HorizonApp app, EventDocument ev)
+    {
+        var state = app.Store.StateFor(ev.EventId);
+        if (ev.Status == EventStatus.Completed && !state.Hosting)
+            return;
+
+        if (!Chrome.Tone("End party", ThemeHolder.Pink))
+            return;
+
+        var id = ev.EventId;
+        var name = ev.EventName;
+        app.Ask("End " + name + "? Hosting stops and the party is marked completed. The schedule, scores, and scripts stay.", () =>
+        {
+            app.Store.EndParty(id);
+            app.Session.DueCueId = null;
+            app.Note(name + " has ended.");
+        });
+    }
+
     public static void ResetButton(HorizonApp app, EventDocument ev)
     {
         if (!Chrome.Tone("Reset party", ThemeHolder.Gold))
@@ -207,6 +250,9 @@ internal static class SchedulePanel
         if (suggested is not null && suggested.ActivityId != state.CurrentActivityId)
             Chrome.Muted("Clock suggestion: " + suggested.Title + " looks current. Nothing is marked complete automatically.");
 
+        if (Chrome.Accent("Put the plan on the schedule"))
+            PlacePlan(app, ev);
+        ImGui.SameLine();
         if (Chrome.Button("Add activity"))
         {
             ev.Schedule.Add(new ScheduleActivity
@@ -222,6 +268,24 @@ internal static class SchedulePanel
         var ordered = ScheduleOrder.Spoken(ev);
         for (var index = 0; index < ordered.Count; index++)
             Row(app, ev, state, ordered, index, now);
+    }
+
+    public static void PlacePlan(HorizonApp app, EventDocument ev)
+    {
+        var count = SchedulePlan.AddMissing(ev);
+        if (count == 0)
+        {
+            app.Note("Everything you planned is already on the schedule.");
+            return;
+        }
+
+        app.Store.MarkEvent(ev.EventId);
+        app.Store.Config.Section = "Events";
+        app.Store.Config.ShowWorkspace = true;
+        app.Store.Config.WorkspaceTab = "Schedule";
+        app.Store.MarkConfig();
+        app.Store.SaveDirty();
+        app.Note(count == 1 ? "Added 1 block to the schedule." : "Added " + count + " blocks to the schedule.");
     }
 
     private static void Row(HorizonApp app, EventDocument ev, LiveEventState state, List<ScheduleActivity> ordered, int index, DateTimeOffset now)

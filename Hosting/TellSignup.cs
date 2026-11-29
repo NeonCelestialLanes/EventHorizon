@@ -11,14 +11,35 @@ internal static class TellSignup
         if (written.Length > 0)
             return written;
 
-        return UnoTournament.IsUno(game) ? "uno" : "";
+        return UnoTournament.IsUno(game) ? "uno" : Deathroll.Is(game) ? "deathroll" : "";
     }
 
-    public static bool Matches(GameInstance game, string? message)
+    public static bool Matches(GameInstance game, string? message) => ContainsWord(message, Word(game));
+
+    public static bool ContainsWord(string? message, string? word)
     {
-        var word = Word(game);
-        var text = (message ?? "").Trim();
-        return word.Length > 0 && text.Equals(word, StringComparison.OrdinalIgnoreCase);
+        var needle = (word ?? "").Trim();
+        var text = message ?? "";
+        if (needle.Length == 0 || text.Length < needle.Length)
+            return false;
+
+        var start = 0;
+        while (start <= text.Length - needle.Length)
+        {
+            var found = text.IndexOf(needle, start, StringComparison.OrdinalIgnoreCase);
+            if (found < 0)
+                return false;
+
+            var before = found == 0 || !char.IsLetterOrDigit(text[found - 1]);
+            var end = found + needle.Length;
+            var after = end >= text.Length || !char.IsLetterOrDigit(text[end]);
+            if (before && after)
+                return true;
+
+            start = found + 1;
+        }
+
+        return false;
     }
 
     public static (EventDocument Event, GameInstance Game)? Find(HorizonStore store, string? message, bool registrationOpen)

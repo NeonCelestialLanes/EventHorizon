@@ -35,11 +35,13 @@ public sealed class Plugin : IDalamudPlugin
         var directory = pluginInterface.AssemblyLocation.DirectoryName;
         this.app = new HorizonApp(pluginInterface.GetPluginConfigDirectory(), new DalamudLog(log), directory);
         this.app.Start();
-        this.app.ScriptFace = new ScriptFace(pluginInterface);
+        this.app.Fonts = new UiFonts(pluginInterface, directory);
+        this.app.ScriptFace = new ScriptFace(pluginInterface, this.app.Fonts.BodyPath);
         this.app.Travel = new VenueTeleport(pluginInterface);
         this.app.Sync = new PlannerSync(this.app.Store);
         this.tells = new UnoTells(this.app, chat, toast);
         this.ears = new TriviaEars(this.app, chat, players);
+        this.app.Posture = (name, world) => PlayerPosture.Nearby(players, name, world);
         this.main = new MainWindow(this.app, LoadLogo(directory, textures));
         this.host = new LiveHostWindow(this.app);
         this.compact = new CompactHostWindow(this.app);
@@ -79,6 +81,7 @@ public sealed class Plugin : IDalamudPlugin
         this.windows.RemoveAllWindows();
         this.app.Sync?.Dispose();
         this.app.ScriptFace?.Dispose();
+        this.app.Fonts?.Dispose();
     }
 
     private void AddCommand(string name, string help)

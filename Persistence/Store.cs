@@ -468,8 +468,34 @@ internal sealed class HorizonStore
         if (!this.Events.TryGetValue(eventId, out var ev))
             return;
 
+        this.StateFor(eventId).Hosting = false;
         ev.Status = EventStatus.Archived;
+        this.SaveState(eventId);
         this.WriteEvent(ev);
+        this.dirtyEvents.Remove(eventId);
+        if (this.Config.SelectedEventId == eventId)
+            this.Select(null);
+    }
+
+    public void Unarchive(string eventId)
+    {
+        if (!this.Events.TryGetValue(eventId, out var ev) || ev.Status != EventStatus.Archived)
+            return;
+
+        ev.Status = EventStatus.Draft;
+        this.WriteEvent(ev);
+    }
+
+    public void EndParty(string eventId)
+    {
+        if (!this.Events.TryGetValue(eventId, out var ev))
+            return;
+
+        this.StateFor(eventId).Hosting = false;
+        ev.Status = EventStatus.Completed;
+        this.SaveState(eventId);
+        this.WriteEvent(ev);
+        this.dirtyEvents.Remove(eventId);
     }
 
     public GameTemplate CreateGame()

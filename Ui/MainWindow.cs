@@ -30,6 +30,20 @@ internal sealed partial class MainWindow : Window
 
     public FileDialogManager Dialogs { get; } = new();
 
+    private bool fontPushed;
+
+    public override void PreDraw()
+    {
+        this.fontPushed = this.app.Fonts?.PushBody() ?? false;
+    }
+
+    public override void PostDraw()
+    {
+        if (this.fontPushed)
+            this.app.Fonts?.PopBody();
+        this.fontPushed = false;
+    }
+
     public override void Draw()
     {
         ImGui.SetWindowFontScale(this.app.Store.Config.UiScale);
@@ -44,10 +58,16 @@ internal sealed partial class MainWindow : Window
         this.Nav("Dashboard", "Dashboard");
         this.Nav("Schedule", "Events");
         this.Nav("Live Host", "Live");
+        this.Nav("Games", "Play");
+        NavHeading("Plan a Party");
         this.Nav("Games", "Games");
         this.Nav("Scripts", "Scripts");
         this.Nav("Prizes", "Prizes");
         this.Nav("Notes", "Notes");
+        var spacing = ImGui.GetStyle().ItemSpacing.Y;
+        var spare = ImGui.GetContentRegionAvail().Y - 44f - spacing - 36f - 8f;
+        if (spare > 0f)
+            ImGui.SetCursorPosY(ImGui.GetCursorPosY() + spare);
         this.Nav("Settings", "Settings");
         this.SyncChip();
         ImGui.EndChild();
@@ -68,6 +88,9 @@ internal sealed partial class MainWindow : Window
                 break;
             case "Live":
                 LiveHostPanel.Draw(this.app, poppedOut: false);
+                break;
+            case "Play":
+                LiveHostPanel.DrawGames(this.app);
                 break;
             case "Games":
                 LibraryPanel.DrawGames(this.app, this);
@@ -124,7 +147,11 @@ internal sealed partial class MainWindow : Window
         draw.AddCircleFilled(center, 5f, ImGui.GetColorU32(ThemeHolder.BgAlt));
         draw.AddCircle(center, 5f, ImGui.GetColorU32(ThemeHolder.Cyan), 24, 2f);
         ImGui.SetCursorScreenPos(origin + new Vector2(44f, 22f - (ImGui.GetTextLineHeight() * 0.5f)));
+        var fonts = UiFonts.Instance;
+        var heading = fonts is not null && fonts.PushHeading();
         ImGui.TextUnformatted("Event Horizon");
+        if (heading)
+            fonts!.PopHeading();
         ImGui.SetCursorScreenPos(origin + new Vector2(0f, 52f));
         ImGui.Dummy(new Vector2(1f, 1f));
     }
@@ -149,9 +176,6 @@ internal sealed partial class MainWindow : Window
         var failed = sync is { Sharing: true } && !connected && !string.IsNullOrWhiteSpace(sync.Error);
         var width = Math.Max(1f, ImGui.GetContentRegionAvail().X);
         const float height = 36f;
-        var spare = ImGui.GetContentRegionAvail().Y - height - 8f;
-        if (spare > 0f)
-            ImGui.SetCursorPosY(ImGui.GetCursorPosY() + spare);
         var min = ImGui.GetCursorScreenPos();
         var max = min + new Vector2(width, height);
         var draw = ImGui.GetWindowDrawList();
@@ -233,7 +257,9 @@ internal sealed partial class MainWindow : Window
         if (confirm is not null)
             ImGui.OpenPopup("Confirm##eh");
 
-        if (ImGui.BeginPopupModal("Confirm##eh", ImGuiWindowFlags.AlwaysAutoResize))
+        if (ImGui.IsPopupOpen("Confirm##eh"))
+            this.PlacePopup();
+        if (ImGui.BeginPopup("Confirm##eh", ImGuiWindowFlags.AlwaysAutoResize))
         {
             ImGui.PushTextWrapPos(420f);
             ImGui.TextUnformatted(confirm?.Body ?? "");
@@ -260,7 +286,9 @@ internal sealed partial class MainWindow : Window
         if (import is not null)
             ImGui.OpenPopup("Import##eh");
 
-        if (!ImGui.BeginPopupModal("Import##eh", ImGuiWindowFlags.AlwaysAutoResize))
+        if (ImGui.IsPopupOpen("Import##eh"))
+            this.PlacePopup();
+        if (!ImGui.BeginPopup("Import##eh", ImGuiWindowFlags.AlwaysAutoResize))
             return;
 
         ImGui.TextUnformatted(import?.ReportOnly == false && import.Choosing ? "An item with this ID already exists." : "JSON check");
@@ -297,6 +325,20 @@ internal sealed partial class MainWindow : Window
         }
 
         ImGui.EndPopup();
+    }
+
+    private void PlacePopup()
+    {
+        var center = ImGui.GetWindowPos() + (ImGui.GetWindowSize() * 0.5f);
+        ImGui.SetNextWindowPos(center, ImGuiCond.Appearing, new Vector2(0.5f, 0.5f));
+    }
+
+    private static void NavHeading(string label)
+    {
+        ImGui.Dummy(new Vector2(1f, 10f));
+        ImGui.PushStyleColor(ImGuiCol.Text, ThemeHolder.Muted);
+        ImGui.TextUnformatted(label);
+        ImGui.PopStyleColor();
     }
 }
 

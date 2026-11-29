@@ -34,6 +34,33 @@ internal static class TwoTruths
         return text;
     }
 
+    public static string Mark(string choice)
+    {
+        var text = choice.Trim();
+        if (text.Length == 0)
+            return "";
+
+        var index = 0;
+        while (index < text.Length && char.IsLetterOrDigit(text[index]))
+            index++;
+        if (index == 0 || index > 2)
+            return "";
+        if (index == text.Length || text[index] is '.' or ')' or ':')
+            return text[..index].ToUpperInvariant();
+        return "";
+    }
+
+    public static string Shown(string choice)
+    {
+        var text = choice.Trim();
+        var mark = Mark(text);
+        if (mark.Length == 0)
+            return text;
+
+        var body = text[mark.Length..].TrimStart('.', ')', ':', ' ');
+        return body.Length == 0 ? text : body;
+    }
+
     public static string Answer(GameRound round)
     {
         var fake = Extra(round, "fictionalChirp");
@@ -41,12 +68,20 @@ internal static class TwoTruths
         {
             foreach (var choice in round.Choices)
             {
-                if (!Body(choice).Equals(fake, StringComparison.OrdinalIgnoreCase))
+                if (!Body(choice).Equals(fake, StringComparison.OrdinalIgnoreCase) && !Shown(choice).Equals(fake, StringComparison.OrdinalIgnoreCase))
                     continue;
-                var letter = Letter(choice);
-                if (letter.Length == 1)
-                    return letter;
+                var mark = Mark(choice);
+                if (mark.Length > 0)
+                    return mark;
             }
+        }
+
+        var number = Extra(round, "fakeNumber");
+        if (number.Length > 0)
+        {
+            var mark = Mark(number);
+            if (mark.Length > 0)
+                return mark;
         }
 
         var draft = Draft(round);
@@ -62,9 +97,18 @@ internal static class TwoTruths
         if (answer.Length == 0)
             return "";
 
-        var letter = Letter(answer);
-        if (letter.Length == 1)
-            return letter;
+        var mark = Mark(answer);
+        if (mark.Length > 0)
+            return mark;
+
+        foreach (var choice in round.Choices)
+        {
+            if (!choice.Trim().Equals(answer, StringComparison.OrdinalIgnoreCase) && !Shown(choice).Equals(answer, StringComparison.OrdinalIgnoreCase))
+                continue;
+            var choiceMark = Mark(choice);
+            if (choiceMark.Length > 0)
+                return choiceMark;
+        }
 
         return char.IsLetter(answer[0]) ? char.ToUpperInvariant(answer[0]).ToString() : "";
     }
@@ -107,7 +151,7 @@ internal static class TwoTruths
     public static IReadOnlyList<string> RoundYell(IReadOnlyList<ScriptDocument> scripts, GameRound round)
     {
         var paragraph = RoundCue.Paste(scripts, round);
-        return paragraph.Length == 0 ? [] : ScriptSpeech.Fit("/yell " + paragraph);
+        return paragraph.Length == 0 ? [] : ScriptSpeech.Fit("/sh " + paragraph);
     }
 
     public static IReadOnlyList<string> AnswerYell(IReadOnlyList<ScriptDocument> scripts, GameRound round)
@@ -116,7 +160,7 @@ internal static class TwoTruths
         if (letter.Length != 1)
             return [];
 
-        var lead = "/yell And the fake Chirp was... " + letter + "!";
+        var lead = "/sh And the fake Chirp was... " + letter + "!";
         var lines = new List<string>();
         foreach (var tail in Tails(Others(round, letter)))
             lines.Add(tail.Length == 0 ? lead : lead + " " + tail);
@@ -124,9 +168,7 @@ internal static class TwoTruths
         var filed = AnswerTemplate(scripts);
         if (filed.Length > 0)
         {
-            var legacy = filed.Replace("[ANSWER]", letter, StringComparison.OrdinalIgnoreCase);
-            if (!legacy.StartsWith("/yell ", StringComparison.OrdinalIgnoreCase))
-                legacy = "/yell " + legacy.Trim();
+            var legacy = ChatLines.AsShout(filed.Replace("[ANSWER]", letter, StringComparison.OrdinalIgnoreCase));
             if (!lines.Contains(legacy, StringComparer.OrdinalIgnoreCase))
                 lines.Add(legacy);
         }
@@ -173,6 +215,21 @@ internal static class TwoTruths
             }
         }
 
+        var prompt = Spoken(round.Prompt ?? "");
+        if (prompt.Length >= 12 && heard.Contains(prompt, StringComparison.OrdinalIgnoreCase))
+            return true;
+
+        foreach (var choice in round.Choices)
+        {
+            var body = Spoken(Shown(choice));
+            if (body.Length < 16)
+                continue;
+            if (heard.Contains(body, StringComparison.OrdinalIgnoreCase))
+                return true;
+            if (body.Contains(heard, StringComparison.OrdinalIgnoreCase) && heard.Length >= Math.Min(body.Length, 24))
+                return true;
+        }
+
         return false;
     }
 
@@ -203,9 +260,6 @@ internal static class TwoTruths
             return null;
 
         var state = store.StateFor(ev.EventId);
-        if (!state.Hosting)
-            return null;
-
         var game = ev.Games.FirstOrDefault(item => item.InstanceId == state.OpenGameInstanceId);
         if (game is null || !Is(game))
             return null;
@@ -272,7 +326,7 @@ internal static class TwoTruths
 
         var shown = rows.Where(row => row.Rank <= 3).ToList();
         var entries = shown.Select(row => Place(row.Rank) + ": " + row.Label + " (" + row.Points + " " + PointWord(row.Points) + ")").ToList();
-        var header = "/yell TWO TRUTHS LEADERBOARD! After " + Count(done, "round") + ", here's where we stand! ";
+        var header = "/sh TWO TRUTHS LEADERBOARD! After " + Count(done, "round") + ", here's where we stand! ";
         var tail = left > 0
             ? " We've still got " + Count(left, "round") + " to go, so it's anyone's game!"
             : " That's every round.";
@@ -285,7 +339,7 @@ internal static class TwoTruths
             return [];
 
         var entries = rows.Select(row => Place(row.Rank) + " - " + row.Label + ": " + row.Points + (row.Points == 1 ? " pt" : " pts")).ToList();
-        return TriviaScore.Pack("/yell TWO TRUTHS SCORES: ", entries, " | ", null);
+        return TriviaScore.Pack("/sh TWO TRUTHS SCORES: ", entries, " | ", null);
     }
 
     public static IReadOnlyList<string> Standings(IReadOnlyList<TruthRow> rows, int left)
@@ -311,10 +365,10 @@ internal static class TwoTruths
         var tail = left > 0
             ? " We've still got plenty of rounds left, so keep those guesses coming!"
             : " That's the last of the rounds.";
-        var line = "/yell All right, everybody! Let's take a look at our Two Truths standings! " + clause + "." + tail;
+        var line = "/sh All right, everybody! Let's take a look at our Two Truths standings! " + clause + "." + tail;
         return line.Length <= ChatLines.YellLimit
             ? [line]
-            : TriviaScore.Pack("/yell Two Truths standings: ", groups.SelectMany(group => group).Select(row => Place(row.Rank) + " " + row.Label + " (" + row.Points + ")").ToList(), ", ", null);
+            : TriviaScore.Pack("/sh Two Truths standings: ", groups.SelectMany(group => group).Select(row => Place(row.Rank) + " " + row.Label + " (" + row.Points + ")").ToList(), ", ", null);
     }
 
     public static IReadOnlyList<string> WinnerYell(IReadOnlyList<ScriptDocument> scripts, IReadOnlyList<TruthRow> rows)
@@ -323,14 +377,13 @@ internal static class TwoTruths
         if (leaders.Count == 0)
             return [];
         if (leaders.Count > 1)
-            return ScriptSpeech.Fit("/yell Two Truths is tied! " + JoinNames(leaders.Select(row => row.Label)) + " are tied with " + leaders[0].Points + " " + PointWord(leaders[0].Points) + ".");
+            return ScriptSpeech.Fit("/sh Two Truths is tied! " + JoinNames(leaders.Select(row => row.Label)) + " are tied with " + leaders[0].Points + " " + PointWord(leaders[0].Points) + ".");
 
         var template = WinnerTemplate(scripts);
         var line = template.Length == 0
-            ? "/yell Congratulations to " + leaders[0].Label + "! You've just won yourself 1,250 Aether Coins! Apparently, spending too much time on Chirper really does pay off!"
+            ? "/sh Congratulations to " + leaders[0].Label + "! You've just won yourself 1,250 Aether Coins! Apparently, spending too much time on Chirper really does pay off!"
             : template.Replace("[WINNER]", leaders[0].Label, StringComparison.OrdinalIgnoreCase);
-        if (!line.StartsWith("/yell ", StringComparison.OrdinalIgnoreCase))
-            line = "/yell " + line.Trim();
+        line = ChatLines.AsShout(line);
         return ScriptSpeech.Fit(line);
     }
 
@@ -443,9 +496,7 @@ internal static class TwoTruths
 
     private static string Spoken(string message)
     {
-        var heard = message.Trim();
-        if (heard.StartsWith("/yell ", StringComparison.OrdinalIgnoreCase))
-            heard = heard[6..].Trim();
+        var heard = ChatLines.Body(message.Trim());
 
         var builder = new System.Text.StringBuilder();
         var space = false;

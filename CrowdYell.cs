@@ -5,15 +5,15 @@ namespace EventHorizon;
 
 internal static class CrowdYell
 {
-    public static unsafe void Send(string line)
+    public static unsafe void Send(string line) => SendAs(line, "That shout is longer than chat allows.");
+
+    private static unsafe void SendAs(string line, string tooLong)
     {
-        var text = (line ?? "").Replace("\r", " ").Replace("\n", " ").Trim();
-        if (!text.StartsWith("/yell ", StringComparison.OrdinalIgnoreCase))
-            text = "/yell " + text;
-        if (text.Length <= "/yell ".Length)
+        var text = Hosting.ChatLines.AsShout(line);
+        if (text.Length <= Hosting.ChatLines.Command.Length)
             throw new InvalidOperationException("There is nothing to announce.");
         if (text.Length > Hosting.ChatLines.YellLimit)
-            throw new InvalidOperationException("That yell is longer than chat allows.");
+            throw new InvalidOperationException(tooLong);
 
         var ui = UIModule.Instance();
         if (ui == null)

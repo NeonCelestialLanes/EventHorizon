@@ -92,8 +92,7 @@ internal static class TriviaScore
     public static bool IsQuestion(GameInstance game, GameProgress progress, TriviaQuestion question, string message)
     {
         var heard = Flat(message);
-        if (heard.StartsWith("/yell ", StringComparison.OrdinalIgnoreCase))
-            heard = heard[6..].Trim();
+        heard = ChatLines.Body(heard);
         if (heard.Length < 16)
             return false;
 
@@ -107,8 +106,7 @@ internal static class TriviaScore
 
         foreach (var piece in QuestionYell(game, progress, question))
         {
-            var line = piece.StartsWith("/yell ", StringComparison.OrdinalIgnoreCase) ? piece[6..] : piece;
-            line = Flat(line);
+            var line = Flat(ChatLines.Body(piece));
             if (line.Length == 0)
                 continue;
             if (heard.Contains(line, StringComparison.OrdinalIgnoreCase))
@@ -170,7 +168,7 @@ internal static class TriviaScore
     public static string? CountdownYell(int? seconds)
     {
         if (seconds == 15)
-            return "/yell Last call!";
+            return "/sh Last call!";
 
         var call = seconds switch
         {
@@ -179,14 +177,12 @@ internal static class TriviaScore
             2 => "1",
             _ => null,
         };
-        return call is null ? null : "/yell " + call + "!";
+        return call is null ? null : "/sh " + call + "!";
     }
 
     public static bool IsCountdown(string message)
     {
-        var heard = Flat(message);
-        if (heard.StartsWith("/yell ", StringComparison.OrdinalIgnoreCase))
-            heard = heard[6..].Trim();
+        var heard = Flat(ChatLines.Body(message));
         return heard.Equals("Last call!", StringComparison.OrdinalIgnoreCase)
             || heard is "3!" or "2!" or "1!";
     }
@@ -568,7 +564,7 @@ internal static class TriviaScore
     }
 
     public static string ChampionYell(string winner, int points, string prize) =>
-        "/yell And we have our trivia champion! Congratulations to " + winner.Trim() + ", who finished with " + points + " " + PointWord(points) + "! You've won " + prize.Trim() + "! Everybody give our winner a round of applause!";
+        "/sh And we have our trivia champion! Congratulations to " + winner.Trim() + ", who finished with " + points + " " + PointWord(points) + "! You've won " + prize.Trim() + "! Everybody give our winner a round of applause!";
 
     public static IReadOnlyList<string> QuestionYell(GameInstance game, GameProgress progress, TriviaQuestion question)
     {
@@ -586,7 +582,7 @@ internal static class TriviaScore
         var questions = Questions(game, progress.Trivia);
         var index = questions.FindIndex(item => item.Id == question.Id);
         var lead = question.Extra ? "Tiebreaker: " : index < 0 ? "" : "Question " + (index + 1) + ": ";
-        return ScriptSpeech.Fit("/yell " + lead + prompt);
+        return ScriptSpeech.Fit("/sh " + lead + prompt);
     }
 
     public static IReadOnlyList<string> PointYell(GameInstance game, GameProgress progress, TriviaQuestion question)
@@ -604,14 +600,14 @@ internal static class TriviaScore
         var questions = Questions(game, progress.Trivia);
         var index = questions.FindIndex(item => item.Id == question.Id);
         var which = question.Extra ? "The tiebreaker" : index < 0 ? "That question" : "Question " + (index + 1);
-        return ScriptSpeech.Fit("/yell " + which + " goes to " + label + "! That's " + points + " " + PointWord(points) + ".");
+        return ScriptSpeech.Fit("/sh " + which + " goes to " + label + "! That's " + points + " " + PointWord(points) + ".");
     }
 
     public static IReadOnlyList<string> TopThree(IReadOnlyList<TriviaRow> rows, int done, int left)
     {
         var shown = rows.Where(row => row.Rank <= 3).ToList();
         var entries = shown.Select(row => Place(row.Rank) + ": " + row.Label + " (" + row.Points + " " + PointWord(row.Points) + ")").ToList();
-        var header = "/yell TRIVIA LEADERBOARD! After " + Count(done, "question") + ", here's where we stand! ";
+        var header = "/sh TRIVIA LEADERBOARD! After " + Count(done, "question") + ", here's where we stand! ";
         var tail = left > 0
             ? " We've still got " + Count(left, "question") + " to go, so it's anyone's game!"
             : " That's every question.";
@@ -621,7 +617,7 @@ internal static class TriviaScore
     public static IReadOnlyList<string> AllScores(IReadOnlyList<TriviaRow> rows)
     {
         var entries = rows.Select(row => Place(row.Rank) + " - " + row.Label + ": " + row.Points + (row.Points == 1 ? " pt" : " pts")).ToList();
-        return Pack("/yell TRIVIA SCORES: ", entries, " | ", null);
+        return Pack("/sh TRIVIA SCORES: ", entries, " | ", null);
     }
 
     public static IReadOnlyList<string> Standings(IReadOnlyList<TriviaRow> rows, int left)
@@ -647,8 +643,8 @@ internal static class TriviaScore
         var tail = left > 0
             ? " We've still got plenty of questions left, so keep those answers coming!"
             : " That's the last of the questions.";
-        var line = "/yell All right, everybody! Let's take a look at our trivia standings! " + clause + "." + tail;
-        return line.Length <= YellLimit ? [line] : Pack("/yell Trivia standings: ", groups.SelectMany(group => group).Select(row => Place(row.Rank) + " " + row.Label + " (" + row.Points + ")").ToList(), ", ", null);
+        var line = "/sh All right, everybody! Let's take a look at our trivia standings! " + clause + "." + tail;
+        return line.Length <= YellLimit ? [line] : Pack("/sh Trivia standings: ", groups.SelectMany(group => group).Select(row => Place(row.Rank) + " " + row.Label + " (" + row.Points + ")").ToList(), ", ", null);
     }
 
     public static IReadOnlyList<string> FinalResults(IReadOnlyList<TriviaRow> rows, string prize)
@@ -657,7 +653,7 @@ internal static class TriviaScore
         if (leaders.Count == 1)
             return [ChampionYell(leaders[0].Label, leaders[0].Points, prize)];
         if (leaders.Count > 1)
-            return ["/yell Trivia is tied! " + JoinNames(leaders.Select(row => row.Label)) + " are tied with " + leaders[0].Points + " " + PointWord(leaders[0].Points) + ". We need a tiebreaker."];
+            return ["/sh Trivia is tied! " + JoinNames(leaders.Select(row => row.Label)) + " are tied with " + leaders[0].Points + " " + PointWord(leaders[0].Points) + ". We need a tiebreaker."];
         return [];
     }
 
@@ -676,7 +672,7 @@ internal static class TriviaScore
             else if (last && closing is not null && closing.Trim().Length > 0)
             {
                 yells.Add(body);
-                var tail = "/yell " + closing.Trim();
+                var tail = "/sh " + closing.Trim();
                 yells.Add(tail);
                 batch.Clear();
                 return;
@@ -707,22 +703,12 @@ internal static class TriviaScore
             return null;
 
         var state = store.StateFor(ev.EventId);
-        if (!state.Hosting)
+        if (string.IsNullOrWhiteSpace(state.OpenGameInstanceId))
             return null;
 
-        GameInstance? game = null;
-        if (!string.IsNullOrWhiteSpace(state.OpenGameInstanceId))
-        {
-            game = ev.Games.FirstOrDefault(item => item.InstanceId == state.OpenGameInstanceId);
-            if (game is null || !IsTrivia(game))
-                return null;
-        }
-        else
-        {
-            game = ev.Games.FirstOrDefault(IsTrivia);
-            if (game is null)
-                return null;
-        }
+        var game = ev.Games.FirstOrDefault(item => item.InstanceId == state.OpenGameInstanceId);
+        if (game is null || !IsTrivia(game))
+            return null;
 
         var progress = HostController.PeekGame(state, game.InstanceId);
         if (progress.Trivia is { Ended: true })

@@ -10,6 +10,7 @@ internal static class GameBoard
 {
     public static void Draw(HorizonApp app, EventDocument ev, GameInstance game)
     {
+        ResetButton(app, ev, game);
         var state = app.Store.StateFor(ev.EventId);
         var progress = HostController.PeekGame(state, game.InstanceId);
         if (game.Rounds.Count > 0)
@@ -24,6 +25,12 @@ internal static class GameBoard
         if (TwoTruths.Is(game))
         {
             TruthShow(app, ev, game, progress);
+            return;
+        }
+
+        if (Deathroll.Is(game))
+        {
+            DeathrollPanel.Draw(app, ev, game, progress);
             return;
         }
 
@@ -57,6 +64,8 @@ internal static class GameBoard
             ImGui.SameLine();
             if (Chrome.Button("Next round"))
                 Mutate(app, ev, game, edit => HostController.NextRound(game, edit));
+            ImGui.SameLine();
+            ChatCopy.Button(app, "round-" + round.RoundId, RoundLines(round), "Copy round", "This round is empty.");
         }
         else if (!game.Formats.Contains(GameFormat.Tournament))
         {
@@ -78,6 +87,62 @@ internal static class GameBoard
 
         if (KeepsScore(game) && progress.Winners.Count > 0)
             ImGui.TextColored(ThemeHolder.Gold, "Winner: " + string.Join(", ", progress.Winners));
+    }
+
+    private static void ResetButton(HorizonApp app, EventDocument ev, GameInstance game)
+    {
+        var name = string.IsNullOrWhiteSpace(game.Name) ? "this game" : game.Name.Trim();
+        if (app.Session.ResetGameId == game.InstanceId)
+        {
+            ImGui.TextWrapped("Reset " + name + "? Players, scores, revealed answers, and this run go back to the start. The questions and chirps stay.");
+            if (Chrome.Tone("Reset", ThemeHolder.Red))
+            {
+                app.Session.ResetGameId = null;
+                ResetRun(app, ev, game, name);
+            }
+
+            ImGui.SameLine();
+            if (Chrome.Button("Cancel"))
+                app.Session.ResetGameId = null;
+            return;
+        }
+
+        if (Chrome.Tone("Reset game", ThemeHolder.Red))
+            app.Session.ResetGameId = game.InstanceId;
+    }
+
+    private static void ResetRun(HorizonApp app, EventDocument ev, GameInstance game, string name)
+    {
+        var state = app.Store.StateFor(ev.EventId);
+        var progress = HostController.EditGame(state, game.InstanceId);
+        progress.RoundIndex = 0;
+        progress.RegistrationOpen = false;
+        progress.RevealedRoundIds.Clear();
+        progress.Players.Clear();
+        progress.Winners.Clear();
+        progress.Votes.Clear();
+        progress.MatchWinners.Clear();
+        progress.Trivia = null;
+        if (UnoTournament.IsUno(game))
+        {
+            UnoTournament.Reset(game, progress);
+            UnoTournament.LinkChampion(ev, game, progress, state);
+        }
+        else if (Deathroll.Is(game))
+        {
+            Deathroll.Reset(game, progress);
+        }
+        else if (game.Tournament is not null)
+        {
+            game.Tournament.Matches.Clear();
+        }
+
+        if (TriviaScore.IsTrivia(game))
+            TriviaScore.LinkPrize(ev, game, progress, state);
+
+        app.Store.MarkEvent(ev.EventId);
+        app.Store.MarkState(ev.EventId);
+        app.Note(name + " was reset.");
     }
 
     public static void Compact(HorizonApp app, EventDocument ev, GameInstance game)
@@ -120,6 +185,12 @@ internal static class GameBoard
         if (TwoTruths.Is(game))
         {
             TruthCompact(app, ev, game, progress);
+            return;
+        }
+
+        if (Deathroll.Is(game))
+        {
+            DeathrollPanel.Compact(progress);
             return;
         }
 
@@ -168,6 +239,7 @@ internal static class GameBoard
                 AnnounceWinner(app, ev, game, progress);
         }
 
+        SendHeard(app, ev, game, progress, round?.RoundId);
         Players(app, ev, game, progress);
     }
 
@@ -249,12 +321,9 @@ internal static class GameBoard
             TruthRound(app, ev, game, progress, round, compact: false);
 
         var ears = TwoTruths.Listening(app.Store);
-        var hearing = ears?.Game.InstanceId == game.InstanceId
-            && round is not null
-            && TriviaScore.Remaining(progress, round.RoundId, DateTimeOffset.Now) is > 0;
-        Chrome.Muted(hearing
-            ? "Listening while the timer runs. Only players who registered by tell are counted."
-            : "Two Truths hears registered players only while this round's timer is running.");
+        Chrome.Muted(ears?.Game.InstanceId == game.InstanceId
+            ? "Listening for say, shout, party, and alliance. Points stay with you."
+            : "Two Truths listens while this game is open.");
         TruthHeard(app, ev, game, progress, round?.RoundId);
         Registration(app, ev, game, progress);
         Players(app, ev, game, progress);
@@ -284,16 +353,27 @@ internal static class GameBoard
         else
             TriviaPanel.Clock(app, ev, game, round.RoundId, Math.Max(1f, app.Store.Config.UiScale), "round");
 
-        var paragraph = RoundCue.Paste(ev.Scripts, round);
-        if (paragraph.Length == 0)
-            Chrome.Muted("This round has no chirps yet.");
-        else
-            ImGui.TextWrapped(paragraph);
-        ChatCopy.Button(app, "truth-round-" + round.RoundId, TwoTruths.RoundYell(ev.Scripts, round), "Copy round", "This round is empty.");
-
         var answer = TwoTruths.Answer(round);
         var revealed = HostController.IsRevealed(progress, round.RoundId);
-        if (answer.Length != 1)
+        if (!string.IsNullOrWhiteSpace(round.Prompt))
+            ImGui.TextWrapped(round.Prompt.Trim());
+        var choices = round.Choices.Where(choice => !string.IsNullOrWhiteSpace(choice)).ToList();
+        if (choices.Count == 0)
+        {
+            var paragraph = RoundCue.Paste(ev.Scripts, round);
+            if (paragraph.Length == 0)
+                Chrome.Muted("This round has no chirps yet.");
+            else
+                ImGui.TextWrapped(paragraph);
+        }
+        else
+        {
+            ChirpRows(round, choices, revealed);
+        }
+
+        ChatCopy.Button(app, "truth-round-" + round.RoundId, TwoTruths.RoundYell(ev.Scripts, round), "Copy round", "This round is empty.");
+
+        if (answer.Length == 0)
         {
             if (!compact)
                 Chrome.Muted("This round has no answer in the file yet.");
@@ -313,9 +393,8 @@ internal static class GameBoard
                 Mutate(app, ev, game, edit => HostController.Hide(edit, round.RoundId));
         }
 
-        if (answer.Length == 1)
+        if (answer.Length > 0)
         {
-            ImGui.SameLine();
             if (Chrome.Button("Copy answer##truth-answer-" + round.RoundId))
             {
                 var cursor = app.Session.TruthAnswer;
@@ -338,6 +417,62 @@ internal static class GameBoard
             Mutate(app, ev, game, edit => HostController.NextRound(game, edit));
     }
 
+    private static void ChirpRows(GameRound round, List<string> choices, bool revealed)
+    {
+        var answer = TwoTruths.Answer(round);
+        if (!ImGui.BeginTable("truth-chirps-" + round.RoundId, 2, ImGuiTableFlags.RowBg | ImGuiTableFlags.BordersInnerV | ImGuiTableFlags.PadOuterX | ImGuiTableFlags.SizingStretchProp))
+            return;
+
+        ImGui.TableSetupColumn("#", ImGuiTableColumnFlags.WidthFixed, 36f);
+        ImGui.TableSetupColumn("Chirp", ImGuiTableColumnFlags.WidthStretch);
+        ImGui.TableHeadersRow();
+        foreach (var choice in choices)
+        {
+            var mark = TwoTruths.Mark(choice);
+            var fake = revealed && mark.Length > 0 && mark.Equals(answer, StringComparison.OrdinalIgnoreCase);
+            ImGui.TableNextRow();
+            ImGui.TableNextColumn();
+            ImGui.AlignTextToFramePadding();
+            ImGui.TextColored(fake ? ThemeHolder.Mint : ThemeHolder.Accent, mark.Length == 0 ? "•" : mark);
+            ImGui.TableNextColumn();
+            var wrap = ImGui.GetCursorPos().X + Math.Max(8f, ImGui.GetContentRegionAvail().X);
+            ImGui.PushTextWrapPos(wrap);
+            ImGui.TextColored(fake ? ThemeHolder.Mint : ThemeHolder.Text, TwoTruths.Shown(choice));
+            ImGui.PopTextWrapPos();
+        }
+
+        ImGui.EndTable();
+    }
+
+    private static void SendHeard(HorizonApp app, EventDocument ev, GameInstance game, GameProgress progress, string? roundId)
+    {
+        Chrome.Section("Recent answers");
+        var all = app.Session.TriviaAllAnswers;
+        if (ImGui.Checkbox("Show every chirp##send-all", ref all))
+            app.Session.TriviaAllAnswers = all;
+        var heard = progress.Trivia?.Heard ?? [];
+        var shown = heard.Where(item => all || item.QuestionId == roundId).OrderBy(item => item.Order).ToList();
+        if (shown.Count == 0)
+        {
+            Chrome.Muted("No SEND or DELETE shouts yet. The first line is the first one received.");
+            return;
+        }
+
+        AnswerRows.Draw("send-heard", shown, "Out", item =>
+        {
+            var person = item.Name;
+            Mutate(app, ev, game, edit =>
+            {
+                var player = edit.Players.FirstOrDefault(entry => string.Equals(entry.Name, person, StringComparison.OrdinalIgnoreCase));
+                if (player is null)
+                    return;
+
+                player.Eliminated = true;
+                HostController.SeatWinner(edit);
+            });
+        });
+    }
+
     private static void TruthHeard(HorizonApp app, EventDocument ev, GameInstance game, GameProgress progress, string? roundId)
     {
         Chrome.Section("Recent answers");
@@ -352,30 +487,16 @@ internal static class GameBoard
             return;
         }
 
-        ImGui.BeginChild("truth-heard", new Vector2(0, 140), true);
-        foreach (var item in shown)
+        AnswerRows.Draw("truth-heard", shown, "Award", item =>
         {
-            ImGui.PushID(item.Order);
-            ImGui.TextDisabled(item.Order.ToString());
-            ImGui.SameLine();
-            ImGui.TextUnformatted(UnoTournament.Label(item.Name, item.World));
-            ImGui.SameLine();
-            if (Chrome.Button("Award"))
+            var person = item.Name;
+            var home = item.World;
+            Mutate(app, ev, game, edit =>
             {
-                var person = item.Name;
-                var home = item.World;
-                Mutate(app, ev, game, edit =>
-                {
-                    var player = TriviaScore.Ensure(edit, person, home);
-                    player.Score += 1;
-                });
-            }
-
-            ImGui.TextWrapped(item.Message);
-            ImGui.PopID();
-        }
-
-        ImGui.EndChild();
+                var player = TriviaScore.Ensure(edit, person, home);
+                player.Score += 1;
+            });
+        });
     }
 
     private static void TruthLeader(GameProgress progress)
@@ -429,6 +550,15 @@ internal static class GameBoard
 
             ImGui.EndTable();
         }
+    }
+
+    private static IReadOnlyList<string> RoundLines(GameRound round)
+    {
+        if (!string.IsNullOrWhiteSpace(round.Announcement))
+            return ChatLines.Yells(round.Announcement);
+
+        var prompt = round.Prompt?.Trim() ?? "";
+        return prompt.Length == 0 ? [] : ScriptSpeech.Fit("/sh " + prompt);
     }
 
     private static void Prompt(HorizonApp app, GameRound round)
@@ -606,7 +736,7 @@ internal static class GameBoard
             else
             {
                 Mutate(app, ev, game, edit => edit.RegistrationOpen = true);
-                app.Note("Registration is open. A tell that says " + word + " will add that character. Capitalization does not matter.");
+                app.Note("Registration is open. A tell that includes " + word + " will add that character. Capitals and lowercase both count.");
             }
         }
         else if (progress.RegistrationOpen && Chrome.Button("Close registration"))
@@ -614,6 +744,8 @@ internal static class GameBoard
             Mutate(app, ev, game, edit => edit.RegistrationOpen = false);
             app.Note("Registration is closed.");
         }
+
+        TellWordBox.Shout(app, game);
     }
 
     private static bool TracksPoints(GameInstance game) => TwoTruths.Is(game);
@@ -635,7 +767,7 @@ internal static class GameBoard
         }
         catch (Exception ex)
         {
-            app.Log.Error(ex, "Could not yell the Send or Delete winner.");
+            app.Log.Error(ex, "Could not shout the Send or Delete winner.");
             app.Fail(ex.Message);
         }
     }
@@ -656,7 +788,7 @@ internal static class GameBoard
         var scored = KeepsScore(game) || pointsGame;
         Chrome.Section("Players");
         if (!scored)
-            Chrome.Muted("Check Eliminated when they sit down. The last player still in is the winner.");
+            Chrome.Muted("Sitting shows beside a name when you can see them. Check Eliminated yourself. The last player still in is the winner.");
         var playerName = app.Session.PlayerName;
         ImGui.TextDisabled("Player name");
         ImGui.SameLine();
@@ -681,7 +813,9 @@ internal static class GameBoard
             var standing = progress.Players.Where(player => !player.Eliminated && !string.IsNullOrWhiteSpace(player.Name)).Select(player => player.Name.Trim()).ToList();
             if (progress.Winners.Count == 1)
                 ImGui.TextColored(ThemeHolder.Gold, "Winner: " + progress.Winners[0]);
-            else if (standing.Count > 1)
+            else if (standing.Count > 3)
+                ImGui.TextUnformatted(standing.Count + " still in");
+            else if (standing.Count > 0)
                 ImGui.TextUnformatted("Still in: " + string.Join(", ", standing));
             else if (progress.Players.Any(player => !string.IsNullOrWhiteSpace(player.Name)))
                 Chrome.Muted("Everyone is sitting down.");
@@ -756,6 +890,8 @@ internal static class GameBoard
                         HostController.SeatWinner(edit);
                     });
                 }
+
+                PostureLabel(app, player);
             }
 
             ImGui.SameLine();
@@ -771,6 +907,23 @@ internal static class GameBoard
                 if (!scored)
                     HostController.SeatWinner(edit);
             });
+    }
+
+    private static void PostureLabel(HorizonApp app, PlayerRecord player)
+    {
+        var posture = app.Posture?.Invoke(player.Name, player.World);
+        if (posture is null)
+        {
+            ImGui.SameLine();
+            ImGui.TextColored(ThemeHolder.Muted, "Not here");
+            return;
+        }
+
+        ImGui.SameLine();
+        if (posture.Value)
+            ImGui.TextColored(ThemeHolder.Pink, "Sitting");
+        else
+            ImGui.TextColored(ThemeHolder.Muted, "Standing");
     }
 
     private static void Bracket(HorizonApp app, EventDocument ev, GameInstance game, GameProgress progress)
@@ -943,6 +1096,8 @@ internal static class GameBoard
                     HostController.RecordWinner(edit, board, match, chosen);
                     if (UnoTournament.IsUno(game))
                         UnoTournament.LinkChampion(ev, game, edit, app.Store.StateFor(ev.EventId));
+                    else if (Deathroll.Is(game))
+                        Deathroll.LinkChampion(ev, game, edit, app.Store.StateFor(ev.EventId));
                 });
             }
         }
@@ -994,8 +1149,13 @@ internal static class LiveHostPanel
         var scale = app.Store.Config.UiScale;
         var rowRight = ImGui.GetCursorPosX() + ImGui.GetContentRegionAvail().X;
         ImGui.TextDisabled("NOW HOSTING");
-        ImGui.SetWindowFontScale(scale * 1.45f);
+        ImGui.SetWindowFontScale(1f);
+        var display = UiFonts.Instance?.PushDisplay(scale) == true;
+        if (!display)
+            ImGui.SetWindowFontScale(scale);
         ImGui.TextUnformatted(ev.EventName);
+        if (display)
+            UiFonts.Instance?.PopDisplay();
         ImGui.SetWindowFontScale(scale);
         if (state.Hosting)
         {
@@ -1003,18 +1163,18 @@ internal static class LiveHostPanel
             Chrome.Badge("LIVE", ThemeHolder.Pink);
         }
 
-        var group = Chrome.ButtonWidth("Teleport to venue") + Chrome.ButtonWidth("More") + (ImGui.GetStyle().ItemSpacing.X * 2f);
-        if (!state.Hosting)
-            group += Chrome.ButtonWidth("Start hosting") + ImGui.GetStyle().ItemSpacing.X;
+        var spacing = ImGui.GetStyle().ItemSpacing.X;
+        var archiveLabel = ev.Status == EventStatus.Archived ? "Unarchive" : "Archive party";
+        var group = Chrome.ButtonWidth("Teleport to venue") + Chrome.ButtonWidth("More") + Chrome.ButtonWidth(state.Hosting ? "End party" : "Start hosting") + Chrome.ButtonWidth(archiveLabel) + (spacing * 3f);
         var taken = ImGui.GetItemRectMax().X - ImGui.GetWindowPos().X + 12f;
         ImGui.SameLine(Math.Max(taken, rowRight - group));
-        if (!state.Hosting)
-        {
-            if (Chrome.Accent("Start hosting"))
-                app.StartHosting(openWindow: !poppedOut);
-            ImGui.SameLine();
-        }
-
+        if (state.Hosting)
+            EventActions.EndButton(app, ev);
+        else if (Chrome.Accent("Start hosting"))
+            app.StartHosting(openWindow: false);
+        ImGui.SameLine();
+        EventActions.ArchiveButton(app, ev);
+        ImGui.SameLine();
         EventActions.TeleportButton(app, ev, "live");
         ImGui.SameLine();
         if (Chrome.Button("More##live-more"))
@@ -1056,26 +1216,31 @@ internal static class LiveHostPanel
         GradientBar(focus.Count == 0 ? 0f : focus.Number / (float)focus.Count);
         ImGui.Spacing();
         ImGui.TextDisabled("SAY THIS");
-        var answer = ReadAnswer(ev, state, current);
-        var footer = Chrome.ButtonHeight() + ImGui.GetStyle().ItemSpacing.Y + 12f;
-        if (answer is not null)
-            footer += Math.Max(52f, ImGui.GetTextLineHeight() * 2.6f) + ImGui.GetStyle().ItemSpacing.Y + 8f;
-        var scriptHeight = Math.Max(96f, ImGui.GetContentRegionAvail().Y - footer);
-        ImGui.BeginChild("eh-say-script", new Vector2(0f, scriptHeight), false);
-        var scriptScale = app.Store.Config.UiScale;
         ImGui.SetWindowFontScale(1f);
-        var scriptFont = app.ScriptFace?.Push(scriptScale, app.Store.Config.ScriptFontScale) == true;
+        var scriptFont = app.ScriptFace?.Push(scale, app.Store.Config.ScriptFontScale) == true;
         if (!scriptFont)
-            ImGui.SetWindowFontScale(scriptScale);
-        var spoken = LiveScriptView.Spoken(ev, current);
-        ImGui.TextWrapped(spoken.Length == 0 ? "This block has no script yet." : spoken);
+            ImGui.SetWindowFontScale(scale * app.Store.Config.ScriptFontScale);
+        ImGui.TextWrapped(focus.Spoken.Length == 0 ? "This block has no script yet." : focus.Spoken);
         if (scriptFont)
             app.ScriptFace?.Pop();
-        ImGui.SetWindowFontScale(scriptScale);
-        ImGui.EndChild();
+        ImGui.SetWindowFontScale(scale);
         ImGui.Spacing();
+        var answer = ReadAnswer(ev, state, current);
         AnswerWell(answer);
         var tall = new Vector2(0f, Chrome.ButtonHeight() + 4f);
+        if (Chrome.Button("Previous activity", tall))
+        {
+            var previous = ScriptSpeech.PreviousActivity(ev, state);
+            if (previous is null)
+                app.Note("This is the first activity.");
+            else
+            {
+                HostController.StartActivity(ev, state, previous.ActivityId);
+                app.Store.MarkState(ev.EventId);
+            }
+        }
+
+        ImGui.SameLine();
         if (Chrome.Accent("Next activity", tall))
             app.Advance();
         ImGui.SameLine();
@@ -1112,6 +1277,9 @@ internal static class LiveHostPanel
         ImGui.TextDisabled("Upcoming DJ");
         ImGui.SameLine();
         ImGui.TextUnformatted(upcoming?.Name ?? "—");
+
+        if (poppedOut)
+            DrawGames(app, everyParty: false);
 
         LiveScriptView.Draw(app, ev, state, current);
 
@@ -1262,19 +1430,16 @@ internal static class LiveHostPanel
             else
                 list.AddCircle(dot + new Vector2(5f, 5f), 4f, ImGui.GetColorU32(ThemeHolder.BorderStrong), 12, 2f);
 
-            ImGui.Dummy(new Vector2(width, height));
             var mark = done ? "Done" : nowPlaying ? "Now" : EventClock.FormatClock(ev.Date, activity.StartTime, ev.Timezone);
             var markSize = ImGui.CalcTextSize(mark);
-            const float titleX = 24f;
-            const float rightPad = 8f;
-            const float gap = 10f;
-            var titleMax = Math.Max(12f, width - titleX - markSize.X - rightPad - gap);
+            var titleWidth = Math.Max(24f, width - 24f - markSize.X - 16f);
+            var title = Shorten(activity.Title, titleWidth);
+            ImGui.Dummy(new Vector2(width, height));
+            var textY = row.Y + ((height - ImGui.GetTextLineHeight()) * 0.5f);
+            ImGui.SetCursorScreenPos(new Vector2(row.X + 24f, textY));
             var ink = done ? ThemeHolder.Muted : ThemeHolder.Text;
-            ImGui.SetCursorScreenPos(row + new Vector2(titleX, 10f));
-            ImGui.PushClipRect(row + new Vector2(titleX, 0f), row + new Vector2(titleX + titleMax, height), true);
-            ImGui.TextColored(ink, Fit(activity.Title, titleMax));
-            ImGui.PopClipRect();
-            ImGui.SetCursorScreenPos(row + new Vector2(Math.Max(titleX, width - markSize.X - rightPad), 10f));
+            ImGui.TextColored(ink, title);
+            ImGui.SetCursorScreenPos(new Vector2(row.X + width - markSize.X - 8f, textY));
             ImGui.TextColored(nowPlaying ? ThemeHolder.Cyan : ThemeHolder.Muted, mark);
             ImGui.SetCursorScreenPos(row + new Vector2(0f, height));
         }
@@ -1283,20 +1448,16 @@ internal static class LiveHostPanel
         Chrome.Muted("The clock suggests what looks current. You decide when a block is done.");
     }
 
-    private static string Fit(string text, float maxWidth)
+    private static string Shorten(string text, float width)
     {
-        if (text.Length == 0 || ImGui.CalcTextSize(text).X <= maxWidth)
+        if (string.IsNullOrEmpty(text) || ImGui.CalcTextSize(text).X <= width)
             return text;
 
-        const string ellipsis = "…";
-        var room = maxWidth - ImGui.CalcTextSize(ellipsis).X;
-        if (room <= 0f)
-            return ellipsis;
-
+        const string tail = "…";
         var count = text.Length;
-        while (count > 0 && ImGui.CalcTextSize(text[..count]).X > room)
+        while (count > 0 && ImGui.CalcTextSize(text[..count].TrimEnd() + tail).X > width)
             count--;
-        return text[..count].TrimEnd() + ellipsis;
+        return count == 0 ? tail : text[..count].TrimEnd() + tail;
     }
 
     private static void ContestClues(HorizonApp app, EventDocument ev, LiveEventState state, ContestEntry contest)
@@ -1368,7 +1529,7 @@ internal static class LiveHostPanel
             return line;
 
         var spoken = (script.SpokenText ?? "").Replace('\n', ' ').Replace('\r', ' ').Trim();
-        return spoken.Length == 0 ? "" : "/yell " + spoken;
+        return spoken.Length == 0 ? "" : "/sh " + spoken;
     }
 
     private static GameInstance? OpenGame(EventDocument ev, LiveEventState state, ScheduleActivity? current)
@@ -1382,19 +1543,52 @@ internal static class LiveHostPanel
         return ev.Games.FirstOrDefault(game => game.InstanceId == state.OpenGameInstanceId);
     }
 
-    internal static void GameMenu(HorizonApp app, EventDocument ev, LiveEventState state)
+    internal static void DrawGames(HorizonApp app, bool everyParty = true)
     {
-        if (ev.Games.Count == 0 || !ImGui.BeginCombo("Open a game", "Choose"))
-            return;
-
-        foreach (var game in ev.Games)
+        var selected = app.Store.SelectedEvent();
+        var games = new List<(EventDocument Event, GameInstance Game)>();
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var events = app.Store.Events.Values
+            .Where(ev => !everyParty ? ev.EventId == selected?.EventId : true)
+            .OrderBy(ev => ev.EventId == selected?.EventId ? 0 : 1)
+            .ThenBy(ev => ev.EventName, StringComparer.OrdinalIgnoreCase);
+        foreach (var ev in events)
         {
-            if (!ImGui.Selectable(game.Name + "##pick-" + game.InstanceId))
-                continue;
-            OpenGameWindow(app, ev, state, game.InstanceId);
+            foreach (var game in ev.Games)
+            {
+                var name = string.IsNullOrWhiteSpace(game.Name) ? "Game" : game.Name.Trim();
+                if (!seen.Add(name))
+                    continue;
+
+                games.Add((ev, game));
+            }
         }
 
-        ImGui.EndCombo();
+        if (games.Count == 0)
+        {
+            Chrome.Muted("No games yet.");
+            return;
+        }
+
+        games.Sort((left, right) => string.Compare(left.Game.Name, right.Game.Name, StringComparison.OrdinalIgnoreCase));
+        var wide = new Vector2(-1f, 0f);
+        foreach (var (ev, game) in games)
+        {
+            var here = selected?.EventId == ev.EventId;
+            var open = here && app.Store.StateFor(ev.EventId).OpenGameInstanceId == game.InstanceId;
+            var label = string.IsNullOrWhiteSpace(game.Name) ? "Game" : game.Name.Trim();
+            var id = "##play-" + ev.EventId + "-" + game.InstanceId;
+            if (!(open ? Chrome.Accent(label + id, wide) : Chrome.Button(label + id, wide)))
+                continue;
+
+            if (!here)
+            {
+                app.Store.Config.Section = "Play";
+                app.Store.Select(ev.EventId);
+            }
+
+            OpenGameWindow(app, ev, app.Store.StateFor(ev.EventId), game.InstanceId);
+        }
     }
 
     private static void OpenGameWindow(HorizonApp app, EventDocument ev, LiveEventState state, string? instanceId)
@@ -1429,6 +1623,20 @@ internal sealed class LiveHostWindow : Dalamud.Interface.Windowing.Window
         };
     }
 
+    private bool fontPushed;
+
+    public override void PreDraw()
+    {
+        this.fontPushed = this.app.Fonts?.PushBody() ?? false;
+    }
+
+    public override void PostDraw()
+    {
+        if (this.fontPushed)
+            this.app.Fonts?.PopBody();
+        this.fontPushed = false;
+    }
+
     public override void Draw()
     {
         ImGui.SetWindowFontScale(this.app.Store.Config.UiScale);
@@ -1454,6 +1662,20 @@ internal sealed class GameWindow : Dalamud.Interface.Windowing.Window
         };
     }
 
+    private bool fontPushed;
+
+    public override void PreDraw()
+    {
+        this.fontPushed = this.app.Fonts?.PushBody() ?? false;
+    }
+
+    public override void PostDraw()
+    {
+        if (this.fontPushed)
+            this.app.Fonts?.PopBody();
+        this.fontPushed = false;
+    }
+
     public override void Draw()
     {
         ImGui.SetWindowFontScale(this.app.Store.Config.UiScale);
@@ -1471,7 +1693,7 @@ internal sealed class GameWindow : Dalamud.Interface.Windowing.Window
             : ev.Games.FirstOrDefault(item => item.InstanceId == state.OpenGameInstanceId);
         if (game is null)
         {
-            Chrome.Muted("Choose a game from Live Host.");
+            Chrome.Muted("Choose a game from the Games tab.");
             ImGui.SetWindowFontScale(1f);
             return;
         }
@@ -1497,6 +1719,20 @@ internal sealed class CompactHostWindow : Dalamud.Interface.Windowing.Window
             MinimumSize = new Vector2(300, 220),
             MaximumSize = new Vector2(800, 900),
         };
+    }
+
+    private bool fontPushed;
+
+    public override void PreDraw()
+    {
+        this.fontPushed = this.app.Fonts?.PushBody() ?? false;
+    }
+
+    public override void PostDraw()
+    {
+        if (this.fontPushed)
+            this.app.Fonts?.PopBody();
+        this.fontPushed = false;
     }
 
     public override void Draw()

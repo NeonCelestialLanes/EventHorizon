@@ -195,6 +195,9 @@ internal static class EventGamePanel
 {
     public static void Draw(HorizonApp app, EventDocument ev)
     {
+        if (Chrome.Accent("Put the plan on the schedule"))
+            SchedulePanel.PlacePlan(app, ev);
+        ImGui.SameLine();
         if (Chrome.Button("Create game on this event"))
         {
             ev.Games.Add(new GameInstance
@@ -297,6 +300,9 @@ internal static class EventScriptPanel
 {
     public static void Draw(HorizonApp app, MainWindow window, EventDocument ev)
     {
+        if (Chrome.Accent("Put the plan on the schedule"))
+            SchedulePanel.PlacePlan(app, ev);
+        ImGui.SameLine();
         if (Chrome.Button("New script"))
         {
             ev.Scripts.Add(new ScriptDocument

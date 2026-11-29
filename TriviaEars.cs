@@ -51,9 +51,7 @@ internal sealed class TriviaEars : IDisposable
             var text = message.OriginalMessage.ExtractText();
             if (string.IsNullOrWhiteSpace(text))
                 text = message.Message.TextValue;
-            text = (text ?? "").Trim();
-            if (text.StartsWith("/yell", StringComparison.OrdinalIgnoreCase))
-                text = text[5..].Trim();
+            text = ChatLines.Body((text ?? "").Trim());
             if (text.Length == 0 || text.StartsWith('/'))
                 return;
 
@@ -86,6 +84,13 @@ internal sealed class TriviaEars : IDisposable
         if (truths is not null)
         {
             this.ApplyTruths(truths.Value.Event, truths.Value.Game, name, world, message, local);
+            return;
+        }
+
+        var send = SendOrDelete.Listening(this.app.Store);
+        if (send is not null)
+        {
+            this.ApplySend(send.Value.Event, send.Value.Game, name, world, message, local);
             return;
         }
 
@@ -139,6 +144,22 @@ internal sealed class TriviaEars : IDisposable
             name = "Someone";
 
         TwoTruths.Hear(progress, name, world, message, round?.RoundId);
+        this.app.Store.MarkState(ev.EventId);
+    }
+
+    private void ApplySend(EventDocument ev, GameInstance game, string name, string? world, string message, bool local)
+    {
+        if (!SendOrDelete.IsVote(message))
+            return;
+
+        var progress = HostController.EditGame(this.app.Store.StateFor(ev.EventId), game.InstanceId);
+        var round = HostController.CurrentRound(game, progress);
+        if (name.Length == 0 && local)
+            name = this.players.LocalPlayer?.Name.TextValue?.Trim() ?? "";
+        if (name.Length == 0)
+            return;
+
+        SendOrDelete.Hear(progress, name, world, message, round?.RoundId);
         this.app.Store.MarkState(ev.EventId);
     }
 

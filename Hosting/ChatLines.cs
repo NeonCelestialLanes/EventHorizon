@@ -6,6 +6,31 @@ internal static class ChatLines
 {
     public const int YellLimit = 500;
 
+    public const string Command = "/sh ";
+
+    private static readonly string[] Commands = ["/shout", "/yell", "/sh"];
+
+    public static string AsShout(string? line)
+    {
+        var body = Body(line);
+        return body.Length == 0 ? "" : Command + body;
+    }
+
+    public static string Body(string? line)
+    {
+        var text = (line ?? "").Trim();
+        foreach (var command in Commands)
+        {
+            if (text.Length < command.Length || !text.StartsWith(command, StringComparison.OrdinalIgnoreCase))
+                continue;
+            if (text.Length > command.Length && char.IsLetterOrDigit(text[command.Length]))
+                continue;
+            return text[command.Length..].Trim();
+        }
+
+        return text;
+    }
+
     public static IReadOnlyList<string> Yells(string? raw)
     {
         if (string.IsNullOrWhiteSpace(raw))
@@ -16,12 +41,11 @@ internal static class ChatLines
         var index = 0;
         while (index < text.Length)
         {
-            var found = text.IndexOf("/yell", index, StringComparison.OrdinalIgnoreCase);
+            var found = FindCommand(text, index);
             if (found < 0)
                 break;
-            if (IsYellCommand(text, found))
-                starts.Add(found);
-            index = found + 5;
+            starts.Add(found);
+            index = found + 1;
         }
 
         if (starts.Count == 0)
@@ -34,8 +58,8 @@ internal static class ChatLines
         for (var piece = 0; piece < starts.Count; piece++)
         {
             var end = piece + 1 < starts.Count ? starts[piece + 1] : text.Length;
-            var body = Flatten(text[starts[piece]..end]);
-            if (body.Length > 0)
+            var body = AsShout(Flatten(text[starts[piece]..end]));
+            if (body.Length > Command.Length)
                 pieces.Add(body);
         }
 
@@ -74,13 +98,28 @@ internal static class ChatLines
         return prompts;
     }
 
-    private static bool IsYellCommand(string text, int index)
+    private static int FindCommand(string text, int index)
     {
-        if (index > 0 && !char.IsWhiteSpace(text[index - 1]))
-            return false;
+        for (var at = index; at < text.Length; at++)
+        {
+            if (text[at] != '/')
+                continue;
+            if (at > 0 && !char.IsWhiteSpace(text[at - 1]))
+                continue;
+            foreach (var command in Commands)
+            {
+                if (at + command.Length > text.Length)
+                    continue;
+                if (!text.AsSpan(at, command.Length).Equals(command, StringComparison.OrdinalIgnoreCase))
+                    continue;
+                var after = at + command.Length;
+                if (after < text.Length && char.IsLetterOrDigit(text[after]))
+                    continue;
+                return at;
+            }
+        }
 
-        var after = index + 5;
-        return after >= text.Length || !char.IsLetterOrDigit(text[after]);
+        return -1;
     }
 
     public static bool Follow(string scriptId, out string root, out int number)

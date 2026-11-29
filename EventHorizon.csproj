@@ -19,6 +19,9 @@
 
   <ItemGroup>
     <Compile Remove="EventHorizon.Verify\**" />
+    <Compile Remove="GiftWrap\**" />
+    <Compile Remove="GiftWrap.Core\**" />
+    <Compile Remove="GiftWrap.Verify\**" />
     <Content Remove="EventHorizon.Verify\**" />
     <None Remove="EventHorizon.Verify\**" />
     <EmbeddedResource Remove="EventHorizon.Verify\**" />
@@ -35,6 +38,12 @@
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
     <Content Include="images\icon.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="Fonts\Body.ttf">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="Fonts\Heading.ttf">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
   </ItemGroup>

@@ -80,10 +80,9 @@ internal static class Chrome
 
     public static bool Nav(string label, bool selected, string mark)
     {
-        _ = mark;
         var width = Math.Max(1f, ImGui.GetContentRegionAvail().X);
         const float height = 44f;
-        var pressed = ImGui.InvisibleButton(label, new Vector2(width, height));
+        var pressed = ImGui.InvisibleButton(label + "##" + mark, new Vector2(width, height));
         var min = ImGui.GetItemRectMin();
         var max = ImGui.GetItemRectMax();
         var draw = ImGui.GetWindowDrawList();
@@ -209,6 +208,37 @@ internal static class Chrome
 
     public static float ButtonHeight() => ImGui.GetTextLineHeight() + (ThemeHolder.Compact ? 18f : 28f);
 
+    public static void Beside(string label)
+    {
+        var spacing = ImGui.GetStyle().ItemSpacing.X;
+        var right = ImGui.GetWindowPos().X + ImGui.GetWindowContentRegionMax().X;
+        if (ImGui.GetItemRectMax().X + spacing + ButtonWidth(label) <= right + 1f)
+            ImGui.SameLine();
+    }
+
+    public static int ButtonRows(float inner, params string[] labels)
+    {
+        var spacing = ImGui.GetStyle().ItemSpacing.X;
+        var rows = 1;
+        var used = 0f;
+        foreach (var label in labels)
+        {
+            var width = ButtonWidth(label);
+            var next = used == 0f ? width : used + spacing + width;
+            if (used > 0f && next > inner)
+            {
+                rows++;
+                used = width;
+            }
+            else
+            {
+                used = next;
+            }
+        }
+
+        return rows;
+    }
+
     public static float ButtonWidth(string label)
     {
         var visible = label;
@@ -241,9 +271,28 @@ internal static class Chrome
 
     public static void Title(string text)
     {
+        var fonts = UiFonts.Instance;
+        if (fonts is not null && fonts.PushHeading())
+        {
+            ImGui.TextUnformatted(text);
+            fonts.PopHeading();
+            return;
+        }
+
         ImGui.SetWindowFontScale(1.2f);
         ImGui.TextUnformatted(text);
         ImGui.SetWindowFontScale(1f);
+    }
+
+    public static void PageTitle(string text, float multiplier, float restoreScale)
+    {
+        var fonts = UiFonts.Instance;
+        var custom = fonts is not null && fonts.PushHeading();
+        ImGui.SetWindowFontScale(restoreScale * multiplier * (custom ? 0.85f : 1f));
+        ImGui.TextUnformatted(text);
+        ImGui.SetWindowFontScale(restoreScale);
+        if (custom)
+            fonts!.PopHeading();
     }
 
     public static void CodeWell(string text, Vector4? ink = null)

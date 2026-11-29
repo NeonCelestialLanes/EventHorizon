@@ -91,22 +91,22 @@ internal static class ScriptSpeech
         if (line.Length <= ChatLines.YellLimit)
             return [line];
 
-        var body = line["/yell ".Length..];
+        var body = ChatLines.Body(line);
         var sentences = Sentences(body);
         var parts = new List<string>();
         var batch = "";
         foreach (var sentence in sentences)
         {
             var trial = batch.Length == 0 ? sentence : batch + " " + sentence;
-            if (("/yell " + trial).Length <= ChatLines.YellLimit)
+            if ((ChatLines.Command + trial).Length <= ChatLines.YellLimit)
             {
                 batch = trial;
                 continue;
             }
 
             if (batch.Length > 0)
-                parts.Add("/yell " + batch);
-            if (("/yell " + sentence).Length <= ChatLines.YellLimit)
+                parts.Add(ChatLines.Command + batch);
+            if ((ChatLines.Command + sentence).Length <= ChatLines.YellLimit)
             {
                 batch = sentence;
                 continue;
@@ -117,7 +117,7 @@ internal static class ScriptSpeech
         }
 
         if (batch.Length > 0)
-            parts.Add("/yell " + batch);
+            parts.Add(ChatLines.Command + batch);
         return parts.Count == 0 ? [line] : parts;
     }
 
@@ -235,33 +235,23 @@ internal static class ScriptSpeech
         foreach (var word in words)
         {
             var trial = batch.Length == 0 ? word : batch + " " + word;
-            if (("/yell " + trial).Length <= ChatLines.YellLimit)
+            if ((ChatLines.Command + trial).Length <= ChatLines.YellLimit)
             {
                 batch = trial;
                 continue;
             }
 
             if (batch.Length > 0)
-                parts.Add("/yell " + batch);
+                parts.Add(ChatLines.Command + batch);
             batch = word;
         }
 
         if (batch.Length > 0)
-            parts.Add("/yell " + batch);
+            parts.Add(ChatLines.Command + batch);
         return parts;
     }
 
-    private static string WithYell(string text)
-    {
-        var body = (text ?? "").Trim();
-        if (body.StartsWith("/yell", StringComparison.OrdinalIgnoreCase))
-            return body;
-        return body.Length == 0 ? "" : "/yell " + body;
-    }
+    private static string WithYell(string text) => ChatLines.AsShout(text);
 
-    private static string StripYell(string text)
-    {
-        var body = (text ?? "").Trim();
-        return body.StartsWith("/yell", StringComparison.OrdinalIgnoreCase) ? body["/yell".Length..].Trim() : body;
-    }
+    private static string StripYell(string text) => ChatLines.Body(text);
 }

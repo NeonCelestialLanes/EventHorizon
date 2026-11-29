@@ -79,7 +79,6 @@ Check("uno bracket", () =>
         HostController.AddPlayer(table, name);
     Require(HostController.BuildBracket(six, table) is null, "six players");
     Require(six.Tournament!.Seats == 6 && six.Tournament.Matches.Count == 1 && six.Tournament.Matches[0].Players.Count == 6, "one table of six");
-
     var uneven = new GameInstance { InstanceId = "gme-uno-seven", Formats = [GameFormat.Tournament], Tournament = new TournamentBoard { Seats = 6 } };
     var seven = new GameProgress();
     foreach (var name in new[] { "Ana", "Bea", "Cal", "Dee", "Eve", "Fay", "Gia" })
@@ -91,20 +90,20 @@ Check("uno bracket", () =>
 
 Check("uno registration", () =>
 {
-    Require(UnoTournament.IsSignup("Uno") && UnoTournament.IsSignup(" uno ") && UnoTournament.IsSignup("UNO"), "capitalization");
-    Require(!UnoTournament.IsSignup("uno please") && !UnoTournament.IsSignup("hello"), "unrelated tells");
+    Require(UnoTournament.IsSignup("Uno") && UnoTournament.IsSignup(" uno ") && UnoTournament.IsSignup("UNO") && UnoTournament.IsSignup("uno please") && UnoTournament.IsSignup("hey, UNO!"), "capitalization");
+    Require(!UnoTournament.IsSignup("hello") && !UnoTournament.IsSignup("union"), "unrelated tells");
     var triviaWord = new GameInstance { Name = "Hall trivia", Category = "Trivia", TellWord = "trivia" };
-    Require(TellSignup.Matches(triviaWord, " Trivia ") && !TellSignup.Matches(triviaWord, "trivia please"), "trivia tell");
+    Require(TellSignup.Matches(triviaWord, " Trivia ") && TellSignup.Matches(triviaWord, "trivia please") && TellSignup.Matches(triviaWord, "sign me up for TRIVIA"), "trivia tell");
     triviaWord.TellWord = "triva";
-    Require(TellSignup.Matches(triviaWord, "TRIVA") && !TellSignup.Matches(triviaWord, "trivia"), "custom tell word");
+    Require(TellSignup.Matches(triviaWord, "TRIVA") && TellSignup.Matches(triviaWord, "I said triva") && !TellSignup.Matches(triviaWord, "trivia"), "custom tell word");
     var unoWord = new GameInstance { Name = "Uno table", Category = "Tabletop", Formats = [GameFormat.Tournament], Tournament = new TournamentBoard() };
     Require(TellSignup.Word(unoWord) == "uno", "blank uno word");
     unoWord.TellWord = "cards";
-    Require(TellSignup.Matches(unoWord, "cards") && !TellSignup.Matches(unoWord, "uno"), "replaced uno word");
+    Require(TellSignup.Matches(unoWord, "cards") && TellSignup.Matches(unoWord, "I want Cards please") && !TellSignup.Matches(unoWord, "uno"), "replaced uno word");
     var sendWord = new GameInstance { Name = "Send or Delete", Formats = [GameFormat.MultipleChoice, GameFormat.Points], TellWord = "send" };
-    Require(TellSignup.Word(sendWord) == "send" && TellSignup.Matches(sendWord, " SEND ") && TellSignup.Matches(sendWord, "SeNd") && !TellSignup.Matches(sendWord, "delete"), "send tell");
+    Require(TellSignup.Word(sendWord) == "send" && TellSignup.Matches(sendWord, " SEND ") && TellSignup.Matches(sendWord, "SeNd") && TellSignup.Matches(sendWord, "please Send me") && !TellSignup.Matches(sendWord, "delete") && !TellSignup.Matches(sendWord, "sending"), "send tell");
     var truthsWord = new GameInstance { Name = "Two Truths and a Chirp", Formats = [GameFormat.MultipleChoice], TellWord = "truths" };
-    Require(TellSignup.Word(truthsWord) == "truths" && TellSignup.Matches(truthsWord, "truths") && !TellSignup.Matches(truthsWord, "chirp"), "truths tell");
+    Require(TellSignup.Word(truthsWord) == "truths" && TellSignup.Matches(truthsWord, "truths") && TellSignup.Matches(truthsWord, "Truths please") && !TellSignup.Matches(truthsWord, "chirp"), "truths tell");
     var cueScript = new ScriptDocument
     {
         ScriptId = "scr-cues",
@@ -120,16 +119,24 @@ Check("uno registration", () =>
         Extras = new Dictionary<string, string> { ["fictionalChirp"] = "The fake one", ["fakePositionDraft"] = "B" },
     };
     Require(TwoTruths.Answer(filed) == "B", TwoTruths.Answer(filed));
+    var numbered = new GameRound
+    {
+        Choices = ["1. one real chirp", "2. the fake chirp", "3. another real chirp"],
+        CorrectAnswer = "2. the fake chirp",
+        Extras = new Dictionary<string, string> { ["fakeNumber"] = "2" },
+    };
+    Require(TwoTruths.Answer(numbered) == "2" && TwoTruths.Shown(numbered.Choices[1]) == "the fake chirp", TwoTruths.Answer(numbered));
+    Require(SendOrDelete.IsVote(" send! ") && SendOrDelete.IsVote("DELETE") && !SendOrDelete.IsVote("I would send this later"), "send or delete shouts");
     var yelled = TwoTruths.RoundYell([cueScript], cueRound);
-    Require(yelled.Count > 0 && yelled[0].StartsWith("/yell ", StringComparison.Ordinal) && yelled[0].Contains("Red glamour."), yelled.Count == 0 ? "missing round yell" : yelled[0]);
+    Require(yelled.Count > 0 && yelled[0].StartsWith("/sh ", StringComparison.Ordinal) && yelled[0].Contains("Red glamour."), yelled.Count == 0 ? "missing round yell" : yelled[0]);
     Require(TwoTruths.IsRound([cueScript], cueRound, cue) && !TwoTruths.IsRound([cueScript], cueRound, "B"), "the yelled round starts the timer");
     var answerScripts = new List<ScriptDocument>
     {
         cueScript,
-        new ScriptDocument { Announcement = "/yell And the fake Chirp was... [ANSWER]! Yes, the other two were actually real." },
+        new ScriptDocument { Announcement = "/sh And the fake Chirp was... [ANSWER]! Yes, the other two were actually real." },
     };
     var answerYell = TwoTruths.AnswerYell(answerScripts, filed);
-    Require(answerYell.Count > 4 && answerYell.All(line => line.StartsWith("/yell And the fake Chirp was... B!", StringComparison.Ordinal)) && answerYell.Count(line => line.EndsWith("B!", StringComparison.Ordinal)) >= 2 && answerYell.Any(line => line.Contains("A and C were real.")), "answer replies vary");
+    Require(answerYell.Count > 4 && answerYell.All(line => line.StartsWith("/sh And the fake Chirp was... B!", StringComparison.Ordinal)) && answerYell.Count(line => line.EndsWith("B!", StringComparison.Ordinal)) >= 2 && answerYell.Any(line => line.Contains("A and C were real.")), "answer replies vary");
     var answerCursor = 0;
     var firstAnswer = TwoTruths.NextAnswer(filed, ref answerCursor);
     var secondAnswer = TwoTruths.NextAnswer(filed, ref answerCursor);
@@ -145,12 +152,12 @@ Check("uno registration", () =>
     var truthBoard = TwoTruths.Board(ranked);
     Require(truthBoard.Count == 3 && truthBoard[0].Rank == 1 && truthBoard[1].Rank == 1 && truthBoard[2].Rank == 3 && truthBoard[2].Label == "Rio", "two truths leaderboard");
     var truthTop = TwoTruths.TopThree(truthBoard, 4, 11);
-    Require(truthTop.Count > 0 && truthTop[0].StartsWith("/yell TWO TRUTHS LEADERBOARD!", StringComparison.Ordinal) && truthTop[0].Contains("Bea") && truthTop[0].Contains("Rio"), truthTop.Count == 0 ? "missing leaderboard" : truthTop[0]);
+    Require(truthTop.Count > 0 && truthTop[0].StartsWith("/sh TWO TRUTHS LEADERBOARD!", StringComparison.Ordinal) && truthTop[0].Contains("Bea") && truthTop[0].Contains("Rio"), truthTop.Count == 0 ? "missing leaderboard" : truthTop[0]);
     var truthNow = TwoTruths.Standings(truthBoard, 11);
-    Require(truthNow.Count == 1 && truthNow[0].Contains("tied for first") && truthNow[0].StartsWith("/yell ", StringComparison.Ordinal), truthNow.Count == 0 ? "missing standings" : truthNow[0]);
-    var truthScripts = new List<ScriptDocument> { new() { ScriptId = "scr-truths-cues-chat-7", Title = "Two Truths winner", Announcement = "/yell Congratulations to [WINNER]! You've just won yourself 1,250 Aether Coins!" } };
+    Require(truthNow.Count == 1 && truthNow[0].Contains("tied for first") && truthNow[0].StartsWith("/sh ", StringComparison.Ordinal), truthNow.Count == 0 ? "missing standings" : truthNow[0]);
+    var truthScripts = new List<ScriptDocument> { new() { ScriptId = "scr-truths-cues-chat-7", Title = "Two Truths winner", Announcement = "/sh Congratulations to [WINNER]! You've just won yourself 1,250 Aether Coins!" } };
     var truthWin = TwoTruths.WinnerYell(truthScripts, [new TruthRow(1, "Rio", 1)]);
-    Require(truthWin.Count == 1 && truthWin[0] == "/yell Congratulations to Rio! You've just won yourself 1,250 Aether Coins!", truthWin.Count == 0 ? "missing winner" : truthWin[0]);
+    Require(truthWin.Count == 1 && truthWin[0] == "/sh Congratulations to Rio! You've just won yourself 1,250 Aether Coins!", truthWin.Count == 0 ? "missing winner" : truthWin[0]);
     var truthTie = TwoTruths.WinnerYell(truthScripts, truthBoard.Take(2).ToList());
     Require(truthTie.Count == 1 && truthTie[0].Contains("tied") && !truthTie[0].Contains("[WINNER]"), truthTie.Count == 0 ? "missing tie" : truthTie[0]);
     var tags = new[] { "Velvet", "Lantern", "Harbor" };
@@ -206,6 +213,14 @@ Check("uno registration", () =>
     Require(board.Matches.Where(match => match.Notes == "Bye").All(match => HostController.WinnerOf(bracket, match) == match.Players[0]), "bye advances");
     var final = board.Matches.Single(match => match.Round == board.Matches.Max(item => item.Round));
     Require(final.Round == 3, "final");
+    var roll = new GameInstance { Name = "Deathroll", Formats = [GameFormat.Tournament] };
+    Require(Deathroll.Is(roll) && TellSignup.Word(roll) == "deathroll" && TellSignup.Matches(roll, "deathroll please") && !TellSignup.Matches(roll, "roll"), "deathroll tell");
+    var rollProgress = new GameProgress();
+    foreach (var name in new[] { "Ana", "Bea", "Cal", "Dee" })
+        HostController.AddPlayer(rollProgress, name);
+    Require(HostController.BuildDuelBracket(roll, rollProgress, new Random(2)) is null, "deathroll bracket");
+    Require(roll.Tournament!.Seats == 2 && roll.Tournament.Matches.Where(match => match.Round == 1).All(match => match.Players.Count == 2), "two per table");
+    Require(Deathroll.Announcement("Ana", "the prize").StartsWith("/sh Ana wins Deathroll!", StringComparison.Ordinal), "deathroll shout");
 
     var playing = board.Matches.Single(match => match.Round == 1 && match.Notes != "Bye");
     var winner = playing.Players[0];
@@ -239,7 +254,7 @@ Check("uno registration", () =>
     UnoTournament.LinkChampion(ev, game, bracket, state);
     Require(state.Prizes["prz-uno"].Status == AwardStatus.Pending && state.Prizes["prz-uno"].Winners[0] == other, "prize is pending");
     var line = UnoTournament.Announcement(other, UnoTournament.PrizeLabel(ev, game));
-    Require(line.StartsWith("/yell ", StringComparison.Ordinal) && line.Contains(other, StringComparison.Ordinal) && line.Contains("2,000 Aether Coins", StringComparison.Ordinal), line);
+    Require(line.StartsWith("/sh ", StringComparison.Ordinal) && line.Contains(other, StringComparison.Ordinal) && line.Contains("2,000 Aether Coins", StringComparison.Ordinal), line);
 });
 
 Check("trivia scores", () =>
@@ -271,7 +286,7 @@ Check("trivia scores", () =>
     Require(TriviaScore.Award(progress, "q2", nova.PlayerId) is null, "another question");
     Require(TriviaScore.Points(progress.Trivia, nova.PlayerId) == 2, "two points");
     var announced = TriviaScore.PointYell(game, progress, TriviaScore.Questions(game, progress.Trivia)[0]);
-    Require(announced.Count == 1 && announced[0] == "/yell Question 1 goes to Nova (Sephirot)! That's 2 points.", announced[0]);
+    Require(announced.Count == 1 && announced[0] == "/sh Question 1 goes to Nova (Sephirot)! That's 2 points.", announced[0]);
     Require(TriviaScore.PointYell(game, new GameProgress(), new TriviaQuestion("q1", "", "One", "A", false)).Count == 0, "no point yet");
     Require(TriviaScore.Skip(progress, "q3") is null, "skip");
     Require(TriviaScore.Points(progress.Trivia, nova.PlayerId) == 2, "skip adds nothing");
@@ -339,7 +354,7 @@ Check("trivia scores", () =>
         Rounds = [new GameRound { RoundId = "q", Prompt = "What color is the accent?", Choices = ["Gold", "Mint"], CorrectAnswer = "classified" }],
     };
     var copied = TriviaScore.QuestionYell(asked, new GameProgress(), TriviaScore.Questions(asked, null)[0]);
-    Require(copied.Count == 1 && copied[0] == "/yell Question 1: What color is the accent? Gold / Mint", copied[0]);
+    Require(copied.Count == 1 && copied[0] == "/sh Question 1: What color is the accent? Gold / Mint", copied[0]);
     var pasted = "Question 1: What color is the accent? Gold / Mint";
     Require(TriviaScore.IsQuestion(asked, new GameProgress(), TriviaScore.Questions(asked, null)[0], pasted), "a pasted question is recognized");
     Require(TriviaScore.IsQuestion(asked, new GameProgress(), TriviaScore.Questions(asked, null)[0], "What color is the accent?"), "a yelled question is recognized");
@@ -351,13 +366,13 @@ Check("trivia scores", () =>
     var longPrompt = new string('a', 40) + " marigold";
     var longGame = new GameInstance { Rounds = [new GameRound { RoundId = "long", Prompt = string.Join(". ", Enumerable.Repeat(longPrompt, 20)) }] };
     var parts = TriviaScore.QuestionYell(longGame, new GameProgress(), TriviaScore.Questions(longGame, null)[0]);
-    Require(parts.Count > 1 && parts.All(line => line.StartsWith("/yell ", StringComparison.Ordinal) && line.Length <= TriviaScore.YellLimit), "long question splits");
+    Require(parts.Count > 1 && parts.All(line => line.StartsWith("/sh ", StringComparison.Ordinal) && line.Length <= TriviaScore.YellLimit), "long question splits");
     Require(string.Join(" ", parts).Contains("marigold", StringComparison.Ordinal), "question words stay");
-    Require(champion.StartsWith("/yell And we have our trivia champion!", StringComparison.Ordinal), champion);
+    Require(champion.StartsWith("/sh And we have our trivia champion!", StringComparison.Ordinal), champion);
     Require(champion.Contains("Nova (Sephirot)", StringComparison.Ordinal) && champion.Contains("1,250 Aether Coins", StringComparison.Ordinal), champion);
 
     var top = TriviaScore.TopThree(TriviaScore.Board(progress), 4, 0);
-    Require(top.Count > 0 && top[0].StartsWith("/yell ", StringComparison.Ordinal), "top three yell");
+    Require(top.Count > 0 && top[0].StartsWith("/sh ", StringComparison.Ordinal), "top three yell");
     Require(top.All(line => line.Contains("Nova (Sephirot)", StringComparison.Ordinal) || top.Any(item => item.Contains("Nova (Sephirot)", StringComparison.Ordinal))), "names kept");
     var many = new GameProgress();
     for (var index = 0; index < 30; index++)
@@ -369,7 +384,7 @@ Check("trivia scores", () =>
 
     var packed = TriviaScore.AllScores(TriviaScore.Board(many));
     Require(packed.Count > 1, "long board splits");
-    Require(packed.All(line => line.StartsWith("/yell ", StringComparison.Ordinal)), "each part is a yell");
+    Require(packed.All(line => line.StartsWith("/sh ", StringComparison.Ordinal)), "each part is a yell");
     Require(packed.All(line => line.Length <= TriviaScore.YellLimit), "each yell fits");
     var combined = string.Join("\n", packed);
     Require(combined.Contains("Player Name Number 00", StringComparison.Ordinal) && combined.Contains("Player Name Number 29", StringComparison.Ordinal), "no name dropped");
@@ -404,27 +419,27 @@ Check("trivia scores", () =>
     Require(TriviaScore.Arm(timed, "q2", start.AddMinutes(1), false), "next question");
     Require(TriviaScore.ReadClock(timed, "q2", start.AddMinutes(1)).Label == "1:00", "fresh minute");
     Require(TriviaScore.CountdownYell(60) is null && TriviaScore.CountdownYell(9) is null && TriviaScore.CountdownYell(8) is null && TriviaScore.CountdownYell(3) is null && TriviaScore.CountdownYell(1) is null && TriviaScore.CountdownYell(0) is null, "quiet seconds stay quiet");
-    Require(TriviaScore.CountdownYell(15) == "/yell Last call!", "last call at 15");
-    Require(TriviaScore.CountdownYell(10) == "/yell 3!" && TriviaScore.CountdownYell(6) == "/yell 2!" && TriviaScore.CountdownYell(2) == "/yell 1!", "countdown is spaced out");
+    Require(TriviaScore.CountdownYell(15) == "/sh Last call!", "last call at 15");
+    Require(TriviaScore.CountdownYell(10) == "/sh 3!" && TriviaScore.CountdownYell(6) == "/sh 2!" && TriviaScore.CountdownYell(2) == "/sh 1!", "countdown is spaced out");
     Require(TriviaScore.IsCountdown("3!") && TriviaScore.IsCountdown("Last call!") && !TriviaScore.IsCountdown("Chirper"), "countdown lines are not answers");
     var lastCall = TriviaScore.DueYells(15, -1);
-    Require(lastCall.Lines.Count == 1 && lastCall.Lines[0] == "/yell Last call!" && lastCall.Announced == 15, "last call yells once");
+    Require(lastCall.Lines.Count == 1 && lastCall.Lines[0] == "/sh Last call!" && lastCall.Announced == 15, "last call yells once");
     Require(TriviaScore.DueYells(14, lastCall.Announced).Lines.Count == 0, "last call does not repeat");
     var holding = TriviaScore.DueYells(11, -1);
     Require(holding.Lines.Count == 0 && holding.Announced == -1, "eleven does not yell");
     var three = TriviaScore.DueYells(10, holding.Announced);
-    Require(three.Lines.Count == 1 && three.Lines[0] == "/yell 3!" && three.Announced == 10, three.Lines.Count == 0 ? "missing three" : three.Lines[0]);
+    Require(three.Lines.Count == 1 && three.Lines[0] == "/sh 3!" && three.Announced == 10, three.Lines.Count == 0 ? "missing three" : three.Lines[0]);
     var stillThree = TriviaScore.DueYells(9, three.Announced);
     Require(stillThree.Lines.Count == 0 && stillThree.Announced == 10, "three does not repeat");
     var quiet = TriviaScore.DueYells(7, stillThree.Announced);
     Require(quiet.Lines.Count == 0 && quiet.Announced == 10, "seven does not yell");
     var two = TriviaScore.DueYells(6, quiet.Announced);
-    Require(two.Lines.Count == 1 && two.Lines[0] == "/yell 2!", "two");
+    Require(two.Lines.Count == 1 && two.Lines[0] == "/sh 2!", "two");
     var one = TriviaScore.DueYells(2, two.Announced);
-    Require(one.Lines.Count == 1 && one.Lines[0] == "/yell 1!" && one.Announced == 2, "one");
+    Require(one.Lines.Count == 1 && one.Lines[0] == "/sh 1!" && one.Announced == 2, "one");
     Require(TriviaScore.DueYells(1, one.Announced).Lines.Count == 0, "one does not repeat");
     var jumped = TriviaScore.DueYells(10, -1);
-    Require(jumped.Lines.Count == 1 && jumped.Lines[0] == "/yell 3!" && jumped.Announced == 10, "opening during the countdown yells that second only");
+    Require(jumped.Lines.Count == 1 && jumped.Lines[0] == "/sh 3!" && jumped.Announced == 10, "opening during the countdown yells that second only");
     Require(TriviaScore.DueYells(0, 2).Lines.Count == 0, "time stays on screen");
 });
 
@@ -454,27 +469,27 @@ Check("due cue", () =>
 Check("yell prompts", () =>
 {
     var one = ChatLines.Yells("/yell Welcome in, everyone.");
-    Require(one.Count == 1 && one[0] == "/yell Welcome in, everyone.", "one yell stays whole");
+    Require(one.Count == 1 && one[0] == "/sh Welcome in, everyone.", "a saved yell copies as a shout");
     Require(!one[0].EndsWith('1'), "the copy has no number");
 
-    var gathered = ChatLines.Yells("/yell We /gather/ as a community.");
+    var gathered = ChatLines.Yells("/sh We /gather/ as a community.");
     Require(gathered.Count == 1 && gathered[0].Contains("/gather/", StringComparison.Ordinal), "/gather/ stays inside the yell");
 
-    var three = ChatLines.Yells("/yell First line.\n/yell Second line.\n/yell Third line.");
-    Require(three.Count == 3 && three[0] == "/yell First line." && three[2] == "/yell Third line.", "each /yell is its own prompt");
+    var three = ChatLines.Yells("/sh First line.\n/sh Second line.\n/sh Third line.");
+    Require(three.Count == 3 && three[0] == "/sh First line." && three[2] == "/sh Third line.", "each /sh is its own prompt");
 
     var scripts = new List<ScriptDocument>
     {
-        new() { ScriptId = "scr-send", Announcement = "/yell First." },
-        new() { ScriptId = "scr-send-chat-2", Announcement = "/yell Second." },
-        new() { ScriptId = "scr-send-chat-10", Announcement = "/yell Tenth." },
-        new() { ScriptId = "scr-send-cues", Announcement = "/yell Cue." },
-        new() { ScriptId = "scr-send-cues-chat-2", Announcement = "/yell Cue two." },
+        new() { ScriptId = "scr-send", Announcement = "/sh First." },
+        new() { ScriptId = "scr-send-chat-2", Announcement = "/sh Second." },
+        new() { ScriptId = "scr-send-chat-10", Announcement = "/sh Tenth." },
+        new() { ScriptId = "scr-send-cues", Announcement = "/sh Cue." },
+        new() { ScriptId = "scr-send-cues-chat-2", Announcement = "/sh Cue two." },
     };
     var section = ChatLines.Section(scripts, "scr-send");
-    Require(section.Count == 3 && section[0] == "/yell First." && section[1] == "/yell Second." && section[2] == "/yell Tenth.", "the section follows its own yells");
+    Require(section.Count == 3 && section[0] == "/sh First." && section[1] == "/sh Second." && section[2] == "/sh Tenth.", "the section follows its own yells");
     var cues = ChatLines.Section(scripts, "scr-send-cues-chat-2");
-    Require(cues.Count == 2 && cues[0] == "/yell Cue." && cues[1] == "/yell Cue two.", "a later yell still belongs to its section");
+    Require(cues.Count == 2 && cues[0] == "/sh Cue." && cues[1] == "/sh Cue two.", "a later yell still belongs to its section");
 });
 
 Check("venue teleport", () =>
@@ -560,7 +575,7 @@ Check("full script", () =>
         {
             ScriptId = "scr-open",
             SpokenText = string.Join("\n\n", Enumerable.Range(1, 8).Select(number => "Paragraph " + number + " of the opening.")),
-            Announcement = "/yell Paragraph 1 of the opening.",
+            Announcement = "/sh Paragraph 1 of the opening.",
         },
     };
     for (var number = 2; number <= 8; number++)
@@ -569,13 +584,13 @@ Check("full script", () =>
         {
             ScriptId = "scr-open-chat-" + number,
             SpokenText = "Paragraph " + number + " of the opening.",
-            Announcement = "/yell Paragraph " + number + " of the opening.",
+            Announcement = "/sh Paragraph " + number + " of the opening.",
         });
     }
 
     var opening = ScriptSpeech.Paragraphs(scripts, "scr-open-chat-5");
     Require(opening.Count == 8, "eight paragraphs from the middle of the speech");
-    Require(opening.All(paragraph => paragraph.Yell.StartsWith("/yell ", StringComparison.Ordinal) && paragraph.Parts.Count >= 1), "every paragraph has a yell");
+    Require(opening.All(paragraph => paragraph.Yell.StartsWith("/sh ", StringComparison.Ordinal) && paragraph.Parts.Count >= 1), "every paragraph has a yell");
     Require(!ScriptSpeech.SpokenScript(opening).Contains("/yell", StringComparison.Ordinal), "the spoken script has no yell prefix");
     Require(opening[7].Spoken.Contains("Paragraph 8", StringComparison.Ordinal), "the last paragraph is kept");
 
@@ -583,18 +598,18 @@ Check("full script", () =>
     {
         ScriptId = number == 1 ? "scr-long" : "scr-long-chat-" + number,
         SpokenText = "Line " + number + ".",
-        Announcement = "/yell Line " + number + ".",
+        Announcement = "/sh Line " + number + ".",
     }).ToList();
     Require(ScriptSpeech.Paragraphs(many, "scr-long").Count == 20, "twenty paragraphs");
     Require(ScriptSpeech.Paragraphs(many, "scr-long-chat-20").Count == 20, "the last continuation still shows all twenty");
 
     var one = ScriptSpeech.Paragraphs([new ScriptDocument { ScriptId = "scr-one", SpokenText = "Hello there.", Announcement = "Hello there." }], "scr-one");
-    Require(one.Count == 1 && one[0].Yell == "/yell Hello there.", one[0].Yell);
+    Require(one.Count == 1 && one[0].Yell == "/sh Hello there.", one[0].Yell);
 
     var body = string.Join(" ", Enumerable.Range(0, 40).Select(number => "Sentence " + number + " stays intact."));
-    var fitted = ScriptSpeech.Fit("/yell " + body);
-    Require(fitted.Count > 1 && fitted.All(line => line.StartsWith("/yell ", StringComparison.Ordinal) && line.Length <= ChatLines.YellLimit), "a long yell splits inside the chat limit");
-    Require(string.Join(" ", fitted.Select(line => line["/yell ".Length..])) == body, "splitting does not drop words");
+    var fitted = ScriptSpeech.Fit("/sh " + body);
+    Require(fitted.Count > 1 && fitted.All(line => line.StartsWith("/sh ", StringComparison.Ordinal) && line.Length <= ChatLines.YellLimit), "a long yell splits inside the chat limit");
+    Require(string.Join(" ", fitted.Select(line => line["/sh ".Length..])) == body, "splitting does not drop words");
 
     var ev = new EventDocument
     {
@@ -610,7 +625,7 @@ Check("full script", () =>
             new ScheduleActivity { ActivityId = "act-dj", ScriptId = "scr-dj", StartTime = "15:05", EndTime = "16:00", Title = "DJ" },
         ],
     };
-    ev.Scripts.Add(new ScriptDocument { ScriptId = "scr-dj", SpokenText = "Here is the DJ.", Announcement = "/yell Here is the DJ." });
+    ev.Scripts.Add(new ScriptDocument { ScriptId = "scr-dj", SpokenText = "Here is the DJ.", Announcement = "/sh Here is the DJ." });
     var state = new LiveEventState { CurrentActivityId = "act-open" };
     HostController.Advance(ev, state);
     Require(ScheduleOrder.Spoken(ev).Count == 2 && ScheduleOrder.Spoken(ev)[0].ActivityId == "act-open", "the schedule keeps the speech, not each copied paragraph");
@@ -631,7 +646,7 @@ Check("full script", () =>
     Require(welcome[0].Yell.Contains("three o'clock", StringComparison.Ordinal), welcome[0].Yell);
     Require(welcome[7].Spoken.Contains("fantastic afternoon", StringComparison.Ordinal), welcome[7].Spoken);
     Require(ScriptSpeech.Paragraphs(party.Scripts, "scr-welcome-chat-8").Count == 8, "opening continuation shows all eight");
-    Require(welcome.All(paragraph => paragraph.Yell.StartsWith("/yell ", StringComparison.Ordinal)), "opening yells");
+    Require(welcome.All(paragraph => paragraph.Yell.StartsWith("/sh ", StringComparison.Ordinal)), "opening yells");
     Require(!ScriptSpeech.SpokenScript(welcome).Contains("/yell", StringComparison.Ordinal), "opening spoken text stays readable");
     var close = ScriptSpeech.Paragraphs(party.Scripts, "scr-close");
     Require(close.Count >= 8, "the closing speech shows " + close.Count + " paragraphs");
@@ -691,7 +706,7 @@ Check("send winner", () =>
     progress.Players.Add(new PlayerRecord { PlayerId = "ply-1", Name = "Nova", World = "Sephirot", Eliminated = true });
     progress.Players.Add(new PlayerRecord { PlayerId = "ply-2", Name = "Bea", World = "Mateus" });
     var yell = SendOrDelete.Yell(ev, game, progress);
-    Require(yell.StartsWith("/yell ", StringComparison.Ordinal) && yell.Contains("Bea (Mateus)") && yell.Contains("1,250 Aether Coins") && !yell.Contains("[WINNER]"), yell);
+    Require(yell.StartsWith("/sh ", StringComparison.Ordinal) && yell.Contains("Bea (Mateus)") && yell.Contains("1,250 Aether Coins") && !yell.Contains("[WINNER]"), yell);
     progress.Players[1].Eliminated = true;
     Require(SendOrDelete.Yell(ev, game, progress).Length == 0, "nobody left standing");
     var round = new GameRound
@@ -700,13 +715,13 @@ Check("send winner", () =>
         Choices = ["SEND", "DELETE"],
         Extras = new Dictionary<string, string> { ["chirp"] = "I have a separate Discord account." },
     };
-    Require(SendOrDelete.ChirpYell(round) == "/yell I have a separate Discord account.", SendOrDelete.ChirpYell(round));
-    Require(SendOrDelete.QuestionYell == "/yell Would they send or delete this chirp?", "question");
+    Require(SendOrDelete.ChirpYell(round) == "/sh I have a separate Discord account.", SendOrDelete.ChirpYell(round));
+    Require(SendOrDelete.QuestionYell == "/sh Would they send or delete this chirp?", "question");
     Require(!SendOrDelete.ChirpYell(round).Contains("Would they", StringComparison.Ordinal), "the chirp stays separate from the question");
     round.CorrectAnswer = "DELETE";
-    Require(SendOrDelete.ChoseYell(round) == "/yell They chose... DELETE!", SendOrDelete.ChoseYell(round));
+    Require(SendOrDelete.ChoseYell(round) == "/sh They chose... DELETE!", SendOrDelete.ChoseYell(round));
     round.FeaturedStaff = "Alliyah";
-    Require(SendOrDelete.ChoseYell(round) == "/yell Alliyah chose... DELETE!", SendOrDelete.ChoseYell(round));
+    Require(SendOrDelete.ChoseYell(round) == "/sh Alliyah chose... DELETE!", SendOrDelete.ChoseYell(round));
 });
 
 Check("show djs", () =>
@@ -731,6 +746,7 @@ Check("show djs", () =>
     var handoff = HostController.OnStage(ev, new ScheduleActivity { ActivityId = "act-dj-frosty", StartTime = "13:00" }, morning.Instant);
     Require(handoff.Current?.Name == "Frosty" && handoff.Upcoming?.Name == "Yannick", "the next set takes over");
 });
+
 
 var temp = Path.Combine(Path.GetTempPath(), "event-horizon-verify-" + Guid.NewGuid().ToString("N"));
 failed += StoreTests(temp);
@@ -889,6 +905,23 @@ int StoreTests(string directory)
         if (fresh.Hosting || fresh.CurrentActivityId is not null || fresh.Activities.Count > 0 || party.Schedule.Count != 8 || party.Status != EventStatus.Ready)
         {
             Console.Error.WriteLine("FAIL reset party did not return the event to the start");
+            local++;
+        }
+
+        HostController.Start(party, store.StateFor(party.EventId));
+        store.EndParty(party.EventId);
+        var ended = store.StateFor(party.EventId);
+        if (ended.Hosting || party.Status != EventStatus.Completed || party.Schedule.Count != 8)
+        {
+            Console.Error.WriteLine("FAIL end party did not keep the schedule");
+            local++;
+        }
+
+        store.Select(party.EventId);
+        store.Archive(party.EventId);
+        if (party.Status != EventStatus.Archived || store.StateFor(party.EventId).Hosting || store.Config.SelectedEventId == party.EventId)
+        {
+            Console.Error.WriteLine("FAIL archive left the party selected");
             local++;
         }
     }

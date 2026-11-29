@@ -45,6 +45,10 @@ internal sealed class UiSession
 {
     public PendingConfirm? Confirm { get; set; }
 
+    public string? ResetGameId { get; set; }
+
+    public string? ManualPointId { get; set; }
+
     public PendingImport? Import { get; set; }
 
     public string GameSearch { get; set; } = "";
@@ -76,6 +80,8 @@ internal sealed class UiSession
     public bool TriviaAllAnswers { get; set; }
 
     public int TruthAnswer { get; set; }
+
+    public int TellShout { get; set; }
 
     public string? TriviaYellKey { get; set; }
 
@@ -148,9 +154,13 @@ internal sealed class HorizonApp
 
     public ScriptFace? ScriptFace { get; set; }
 
+    public UiFonts? Fonts { get; set; }
+
     public VenueTeleport? Travel { get; set; }
 
     public PlannerSync? Sync { get; set; }
+
+    public Func<string, string?, bool?>? Posture { get; set; }
 
     public ILog Log { get; }
 
@@ -177,8 +187,8 @@ internal sealed class HorizonApp
             case "host":
                 if (this.Store.SelectedEvent() is null)
                     return new CommandResult(UiRequest.OpenMain, "Select an event first. Choose one from the dashboard, then use /eh host.");
-                this.StartHosting(openWindow: true);
-                return new CommandResult(UiRequest.OpenHost, "Live Host is open.");
+                this.StartHosting(openWindow: false);
+                return new CommandResult(UiRequest.OpenMain, "Live Host is ready.");
             case "next":
                 if (this.Store.SelectedEvent() is null)
                     return new CommandResult(UiRequest.None, "Select an event first.");
@@ -244,7 +254,7 @@ internal sealed class HorizonApp
     public void WatchCue(DateTimeOffset now)
     {
         var ev = this.Store.SelectedEvent();
-        if (ev is null)
+        if (ev is null || ev.Status is EventStatus.Completed or EventStatus.Archived)
         {
             this.Session.DueCueId = null;
             return;

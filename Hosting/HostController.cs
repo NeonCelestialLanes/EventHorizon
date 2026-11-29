@@ -97,7 +97,7 @@ internal static class HostController
     public static void Start(EventDocument ev, LiveEventState state)
     {
         state.Hosting = true;
-        if (ev.Status is EventStatus.Draft or EventStatus.Planned or EventStatus.Ready)
+        if (ev.Status is not EventStatus.Live)
             ev.Status = EventStatus.Live;
 
         var current = ScheduleOrder.Current(ev, state);

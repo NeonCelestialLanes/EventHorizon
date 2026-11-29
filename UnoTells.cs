@@ -95,7 +95,7 @@ internal sealed class UnoTells : IDisposable
         var game = desk.Value.Game;
         var state = this.app.Store.StateFor(ev.EventId);
         var progress = HostController.EditGame(state, game.InstanceId);
-        var bracket = UnoTournament.IsUno(game) && game.Tournament is { Matches.Count: > 0 };
+        var bracket = game.Tournament is { Matches.Count: > 0 } && (UnoTournament.IsUno(game) || Deathroll.Is(game));
         var signup = UnoTournament.TryRegister(progress, name, world, fromTell: true, bracket);
         if (signup == UnoSignup.Added)
         {

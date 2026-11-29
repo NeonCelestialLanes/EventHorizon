@@ -25,9 +25,7 @@ internal static class SettingsPanel
     public static void Draw(HorizonApp app, MainWindow window)
     {
         var config = app.Store.Config;
-        ImGui.SetWindowFontScale(config.UiScale * 1.6f);
-        ImGui.TextUnformatted("Settings");
-        ImGui.SetWindowFontScale(config.UiScale);
+        Chrome.PageTitle("Settings", 1.6f, config.UiScale);
 
         var room = ImGui.GetContentRegionAvail();
         var side = Math.Min(340f, Math.Max(220f, room.X * 0.34f));

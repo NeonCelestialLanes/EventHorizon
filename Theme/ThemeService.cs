@@ -199,6 +199,7 @@ internal sealed class ThemeService
         this.Col(ImGuiCol.WindowBg, palette.Bg);
         this.Col(ImGuiCol.ChildBg, palette.Panel);
         this.Col(ImGuiCol.PopupBg, palette.Panel);
+        this.Col(ImGuiCol.ModalWindowDimBg, new Vector4(0f, 0f, 0f, 0f));
         this.Col(ImGuiCol.Border, palette.Border);
         this.Col(ImGuiCol.FrameBg, palette.Input);
         this.Col(ImGuiCol.FrameBgHovered, palette.ButtonHover);
@@ -239,6 +240,7 @@ internal sealed class ThemeService
             ImGui.PopStyleVar(this.vars);
         this.colors = 0;
         this.vars = 0;
+        ImGui.GetStyle().Colors[(int)ImGuiCol.ModalWindowDimBg] = new Vector4(0f, 0f, 0f, 0f);
     }
 
     public static Vector4 With(Vector4 color, float alpha) => new(color.X, color.Y, color.Z, alpha);

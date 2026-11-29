@@ -24,6 +24,9 @@ internal static class DjPanel
         ImGui.SameLine();
         ImGui.TextUnformatted(upNext?.Name ?? "—");
         Chrome.Muted("Now playing follows the activity you are on. Before the show starts, it follows the clock. Links are never opened.");
+        if (Chrome.Accent("Put the plan on the schedule"))
+            SchedulePanel.PlacePlan(app, ev);
+        ImGui.SameLine();
         if (Chrome.Button("Add DJ"))
         {
             ev.Djs.Add(new DjSlot
@@ -226,6 +229,9 @@ internal static class PrizePanel
         ImGui.SameLine();
         Chrome.Badge((ev.Prizes.Count - awarded) + " outstanding", ThemeHolder.Pink);
         Chrome.Muted("Winners are saved with live progress, separate from the reusable event file. Nothing is traded or mailed in game.");
+        if (Chrome.Accent("Put the plan on the schedule"))
+            SchedulePanel.PlacePlan(app, ev);
+        ImGui.SameLine();
         if (Chrome.Button("Add prize"))
         {
             ev.Prizes.Add(new PrizeEntry
@@ -243,7 +249,9 @@ internal static class PrizePanel
             ImGui.PushID(prize.PrizeId);
             var progress = HostController.Prize(state, prize);
             ImGui.BeginChild("prize", new Vector2(0, 280), true);
-            ImGui.TextDisabled(prize.PrizeId);
+            var gameName = GameName(ev, prize);
+            if (gameName.Length > 0)
+                ImGui.TextUnformatted(gameName);
             ImGui.TextUnformatted(Labels.Reward(prize));
             var type = prize.RewardType;
             if (Chrome.EnumBox("Reward", ref type))
@@ -328,6 +336,14 @@ internal static class PrizePanel
             ev.Prizes.RemoveAll(prize => prize.PrizeId == remove);
             app.Store.MarkEvent(ev.EventId);
         }
+    }
+
+    private static string GameName(EventDocument ev, PrizeEntry prize)
+    {
+        var game = ev.Games.FirstOrDefault(item =>
+            string.Equals(item.InstanceId, prize.GameInstanceId, StringComparison.Ordinal)
+            || (!string.IsNullOrWhiteSpace(item.PrizeId) && string.Equals(item.PrizeId, prize.PrizeId, StringComparison.Ordinal)));
+        return string.IsNullOrWhiteSpace(game?.Name) ? "" : game.Name.Trim();
     }
 }
 
