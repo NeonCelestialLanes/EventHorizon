@@ -23,4 +23,21 @@ internal static class CrowdYell
         message.SetString(text);
         ui->ProcessChatBoxEntry(&message);
     }
+
+    public static unsafe void SendYell(string line)
+    {
+        var text = (line ?? "").Trim();
+        if (!text.StartsWith("/yell ", StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("That line is not a yell.");
+        if (text.Length > Hosting.ChatLines.YellLimit)
+            throw new InvalidOperationException("That yell is longer than chat allows.");
+
+        var ui = UIModule.Instance();
+        if (ui == null)
+            throw new InvalidOperationException("Log in before announcing.");
+
+        using var message = new Utf8String();
+        message.SetString(text);
+        ui->ProcessChatBoxEntry(&message);
+    }
 }

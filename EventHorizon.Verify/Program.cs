@@ -46,6 +46,118 @@ foreach (var file in Directory.GetFiles(examples, "game-*.json"))
     });
 }
 
+Check("yearbook", () =>
+{
+    var template = Read<GameTemplate>(Path.Combine(examples, "game-yearbook.json"));
+    var named = new GameInstance { Name = template.Name, TemplateId = template.TemplateId, Category = template.Category };
+    Require(Yearbook.Is(named) && !TriviaScore.IsTrivia(named), "yearbook stays off the trivia desk");
+    var game = new GameInstance
+    {
+        Name = "Yearbook: Scrollback!",
+        Rounds =
+        [
+            new GameRound { RoundId = "q1", Title = "100", Prompt = "Which sample?", Choices = ["One", "Two", "Three", "Four"], CorrectAnswer = "B" },
+            new GameRound { RoundId = "q2", Title = "1,000", Prompt = "Which way?", Choices = ["North", "South", "East", "West"], CorrectAnswer = "C", HostNotes = "safe" },
+            new GameRound { RoundId = "q3", Title = "25,000", Prompt = "Which hour?", Choices = ["Dawn", "Dusk", "Noon", "Night"], CorrectAnswer = "A" },
+        ],
+    };
+    Require(Yearbook.IsSafe(game.Rounds[1]) && !Yearbook.IsSafe(game.Rounds[0]), "a host note marks the safe rung");
+
+    var walked = new GameProgress();
+    Yearbook.Desk(walked).Seat = "Nova";
+    Require(Yearbook.Walk(game, walked) is not null, "the first rung is not a walk");
+    Require(Yearbook.Lock(game, walked, 'B') is null && walked.RoundIndex == 1, "a right answer climbs");
+    Require(Yearbook.Walk(game, walked) is null && Yearbook.Bank(game, walked) == "100", "walking keeps the cleared rung");
+
+    var missed = new GameProgress();
+    Yearbook.Desk(missed).Seat = "Nova";
+    Require(Yearbook.Lock(game, missed, 'A') is null && Yearbook.Desk(missed).Outcome == "miss" && Yearbook.Bank(game, missed) == "nothing", "a miss before a safe rung drops to nothing");
+
+    var dropped = new GameProgress();
+    Yearbook.Desk(dropped).Seat = "Nova";
+    Require(Yearbook.Lock(game, dropped, 'B') is null, "first rung");
+    Require(Yearbook.Lock(game, dropped, 'C') is null && dropped.RoundIndex == 2, "the safe rung is cleared");
+    Require(Yearbook.Lock(game, dropped, 'B') is null && Yearbook.Desk(dropped).Outcome == "miss", "a wrong lock ends the run");
+    Require(Yearbook.Bank(game, dropped) == "1,000", "a miss drops to the safe rung");
+
+    var won = new GameProgress();
+    Yearbook.Desk(won).Seat = "Nova";
+    Yearbook.Lock(game, won, 'B');
+    Yearbook.Lock(game, won, 'C');
+    Require(Yearbook.Lock(game, won, 'A') is null && Yearbook.Desk(won).Outcome == "win" && Yearbook.Bank(game, won) == "25,000", "the last rung clears the ladder");
+
+    var hidden = Yearbook.Hide(game.Rounds[0].Choices, "B", 2);
+    Require(hidden.Count == 2 && !hidden.Contains("Two"), "fifty-fifty keeps the right choice");
+    var shout = Yearbook.QuestionShout(game, new GameProgress());
+    Require(shout.Count > 0 && shout[0].StartsWith("/sh ", StringComparison.Ordinal) && !shout[0].Contains("Correct", StringComparison.Ordinal), "the question shout hides the answer");
+    var tell = Yearbook.Tell(game, new GameProgress(), "Bea");
+    Require(tell.StartsWith("/tell Bea ", StringComparison.Ordinal) && !tell.StartsWith("/sh", StringComparison.Ordinal), "phone a friend copies a tell");
+    Require(Yearbook.ChoiceOf(game.Rounds[0].Choices, [], "B") == "B" && Yearbook.ChoiceOf(game.Rounds[0].Choices, [], "Two") == "B", "a letter or the choice text counts");
+    Require(Yearbook.ChoiceOf(game.Rounds[0].Choices, [], "asking") is null && Yearbook.ChoiceOf(game.Rounds[0].Choices, [], "B please") is null, "a longer word is not a vote");
+});
+
+Check("name something", () =>
+{
+    var template = Read<GameTemplate>(Path.Combine(examples, "game-name-something.json"));
+    var named = new GameInstance { Name = template.Name, TemplateId = template.TemplateId, Category = template.Category };
+    Require(NameSomething.Is(named) && !TriviaScore.IsTrivia(named), "the survey board stays off the trivia desk");
+    var game = new GameInstance
+    {
+        Name = "Name Something",
+        Rounds =
+        [
+            new GameRound { RoundId = "q1", Prompt = "Name something at a party.", Choices = ["30 Hello", "20 Snack", "10 Door"] },
+            new GameRound { RoundId = "q2", Prompt = "Name a snack.", Choices = ["Cake", "Chips"] },
+        ],
+    };
+    var plain = NameSomething.Answers(game.Rounds[1]);
+    Require(plain.Count == 2 && plain[0].Points == 60 && plain[0].Label == "Cake" && plain[1].Points == 40, "answers without points get a split");
+
+    var progress = new GameProgress();
+    Require(NameSomething.Play(progress, "A") is null, "face-off");
+    Require(NameSomething.Pass(progress) is null && NameSomething.View(progress).Playing == "B", "pass before the board starts");
+    Require(NameSomething.Reveal(game, progress, 0) is null && NameSomething.View(progress).ScoreB == 30, "one answer pays the team that is playing");
+    Require(NameSomething.Pass(progress) is not null, "pass closes once the board starts");
+    Require(NameSomething.Hide(progress, 0) is null && NameSomething.View(progress).ScoreB == 0, "put back takes the points back");
+    Require(NameSomething.Reveal(game, progress, 0) is null && NameSomething.View(progress).ScoreB == 30, "reveal again");
+    Require(NameSomething.Strike(progress) is null && NameSomething.Strike(progress) is null && NameSomething.Strike(progress) is null, "three strikes");
+    Require(NameSomething.View(progress).Stealing, "the other team can steal");
+    Require(NameSomething.UndoStrike(progress) is null && !NameSomething.View(progress).Stealing && NameSomething.View(progress).Strikes == 2, "undo the third strike");
+    Require(NameSomething.Strike(progress) is null, "strike again");
+    Require(NameSomething.Reveal(game, progress, 1) is null && NameSomething.View(progress).Awarded == "A" && NameSomething.View(progress).ScoreA == 20 && NameSomething.View(progress).ScoreB == 30, "a steal pays that one answer");
+
+    var missed = new GameProgress();
+    NameSomething.Play(missed, "A");
+    NameSomething.Reveal(game, missed, 0);
+    NameSomething.Strike(missed);
+    NameSomething.Strike(missed);
+    NameSomething.Strike(missed);
+    Require(NameSomething.Miss(game, missed) is null && NameSomething.View(missed).Awarded == "A" && NameSomething.View(missed).ScoreA == 30, "a missed steal keeps the board");
+    Require(NameSomething.Next(game, missed) is null && missed.RoundIndex == 1 && NameSomething.View(missed).ScoreA == 30 && NameSomething.View(missed).Revealed.Count == 0, "the next question keeps the score");
+
+    var shout = NameSomething.QuestionShout(game, new GameProgress());
+    Require(shout.Count > 0 && shout[0].StartsWith("/sh ", StringComparison.Ordinal) && !shout[0].Contains("Hello", StringComparison.Ordinal), "the question shout hides the board");
+});
+
+Check("red rover", () =>
+{
+    var named = new GameInstance { Name = "Red Rover", TemplateId = "tpl-red-rover", Category = "Party" };
+    Require(RedRover.Is(named) && !TriviaScore.IsTrivia(named), "red rover stays off the trivia desk");
+    Require(RedRover.YellLine.StartsWith("/yell ", StringComparison.Ordinal) && RedRover.YellLine.Contains("<t>", StringComparison.Ordinal), "the yell keeps the target token");
+    Require(RedRover.TryRoll("You roll a 12 (out of 999).", out var you, out var yours) && you is null && yours == 12, "your own roll");
+    Require(RedRover.TryRoll("Random! Bea Moss rolls a 8 (1-999).", out var bea, out var beaRoll) && bea == "Bea Moss" && beaRoll == 8, "another player's roll");
+    Require(!RedRover.TryRoll("Bea Moss says hello", out _, out _), "ordinary chat is not a roll");
+
+    var progress = new GameProgress();
+    RedRover.Arm(progress, "Nova Vale");
+    Require(RedRover.Hear(progress, "Bea Moss", 8) && RedRover.View(progress).Other == "Bea Moss" && RedRover.View(progress).OtherRoll == 8, "the other team can roll first");
+    Require(RedRover.Hear(progress, "Nova Vale", 40) && RedRover.View(progress).TargetRoll == 40, "the target's roll is kept");
+    Require(!RedRover.Hear(progress, "Cal Dee", 3) && !RedRover.Hear(progress, "Nova Vale", 99), "only those two rolls are kept");
+    RedRover.ResetRolls(progress);
+    var cleared = RedRover.View(progress);
+    Require(cleared.Target == "Nova Vale" && cleared.TargetRoll is null && cleared.Other.Length == 0 && cleared.OtherRoll is null, "reset clears the rolls");
+});
+
 Check("uno bracket", () =>
 {
     var game = new GameInstance

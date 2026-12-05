@@ -1,0 +1,39 @@
+{
+  "schemaVersion": 1,
+  "templateId": "tpl-name-something",
+  "name": "Name Something",
+  "description": "Two teams face off on a board of answers. The host reveals an answer when the room says it.",
+  "category": "Party",
+  "formats": ["QuestionAnswer"],
+  "rules": "Write the question in the prompt. Start each answer with its points, like 30 Hello. Pick the team that wins the face-off. They can pass before the board starts. Reveal an answer when they say it and that team gets those points. Three strikes and the other team can steal one answer. The room does not see an answer until you reveal it.",
+  "defaultPrize": "The board",
+  "scoringMethod": "Board points",
+  "participationMethod": "Two teams",
+  "hostNotes": "Points on a line are what that answer is worth. The higher answers come first.",
+  "rounds": [
+    {
+      "roundId": "rnd-name-1",
+      "title": "Arrivals",
+      "prompt": "Name something people do when they arrive at a house party.",
+      "choices": ["30 Say hello", "22 Look for friends", "18 Grab a snack", "14 Check the glam", "10 Get lost", "6 Stand by the door"]
+    },
+    {
+      "roundId": "rnd-name-2",
+      "title": "Late to the pull",
+      "prompt": "Name a reason someone misses a pull.",
+      "choices": ["28 One more minute", "20 Lost in the venue", "16 A cutscene", "14 The bathroom", "12 Lag", "10 The snack table"]
+    },
+    {
+      "roundId": "rnd-name-3",
+      "title": "The photo",
+      "prompt": "Name something you find in a venue photo.",
+      "choices": ["32 The group", "20 A glam pose", "16 The decorations", "14 Someone mid-dance", "10 A snack pile", "8 The ceiling"]
+    },
+    {
+      "roundId": "rnd-name-4",
+      "title": "The host",
+      "prompt": "Name something the host says too many times.",
+      "choices": ["34 Welcome in", "22 Here are the rules", "16 Who is next", "14 One more round", "10 Thank you", "4 Goodnight"]
+    }
+  ]
+}

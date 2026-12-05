@@ -1,0 +1,73 @@
+{
+  "schemaVersion": 1,
+  "templateId": "tpl-yearbook",
+  "name": "Yearbook: Scrollback!",
+  "description": "One hot seat climbs a ladder of year-in-review questions. Replace the samples with this year's published stats.",
+  "category": "Party",
+  "formats": ["MultipleChoice", "QuestionAnswer"],
+  "rules": "One contestant. Put the prize in the round title, and write safe in the host notes when that rung is guaranteed. A wrong answer drops to the last safe rung. Walk away keeps the last rung they cleared. Fifty-fifty, ask the room, and phone a friend each work once. The plugin does not look up the year's stats.",
+  "defaultPrize": "The top rung",
+  "scoringMethod": "One hot seat",
+  "participationMethod": "One contestant",
+  "hostNotes": "Swap every sample question before the party. The title is what they play for.",
+  "rounds": [
+    {
+      "roundId": "rnd-year-1",
+      "title": "100",
+      "prompt": "Sample easy question. Replace this with a stat from this year's recap.",
+      "choices": ["Sample one", "Sample two", "Sample three", "Sample four"],
+      "correctAnswer": "A"
+    },
+    {
+      "roundId": "rnd-year-2",
+      "title": "250",
+      "prompt": "Sample easy question. Replace this with another early stat.",
+      "choices": ["Sample one", "Sample two", "Sample three", "Sample four"],
+      "correctAnswer": "B"
+    },
+    {
+      "roundId": "rnd-year-3",
+      "title": "500",
+      "prompt": "Sample question. Replace this with a recap stat.",
+      "choices": ["Sample one", "Sample two", "Sample three", "Sample four"],
+      "correctAnswer": "C"
+    },
+    {
+      "roundId": "rnd-year-4",
+      "title": "1,000",
+      "prompt": "Sample question for the first guaranteed rung.",
+      "choices": ["Sample one", "Sample two", "Sample three", "Sample four"],
+      "correctAnswer": "D",
+      "hostNotes": "safe"
+    },
+    {
+      "roundId": "rnd-year-5",
+      "title": "2,000",
+      "prompt": "Sample harder question. Replace this with a recap stat.",
+      "choices": ["Sample one", "Sample two", "Sample three", "Sample four"],
+      "correctAnswer": "A"
+    },
+    {
+      "roundId": "rnd-year-6",
+      "title": "5,000",
+      "prompt": "Sample harder question. Replace this with a recap stat.",
+      "choices": ["Sample one", "Sample two", "Sample three", "Sample four"],
+      "correctAnswer": "B"
+    },
+    {
+      "roundId": "rnd-year-7",
+      "title": "10,000",
+      "prompt": "Sample question for the second guaranteed rung.",
+      "choices": ["Sample one", "Sample two", "Sample three", "Sample four"],
+      "correctAnswer": "C",
+      "hostNotes": "safe"
+    },
+    {
+      "roundId": "rnd-year-8",
+      "title": "25,000",
+      "prompt": "Sample final question. Replace this with the hardest stat of the year.",
+      "choices": ["Sample one", "Sample two", "Sample three", "Sample four"],
+      "correctAnswer": "A"
+    }
+  ]
+}

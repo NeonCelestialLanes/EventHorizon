@@ -26,7 +26,7 @@ public sealed class Plugin : IDalamudPlugin
     private readonly CompactHostWindow compact;
     private readonly GameWindow game;
 
-    public Plugin(IDalamudPluginInterface pluginInterface, ICommandManager commandManager, IChatGui chat, IPluginLog log, ITextureProvider textures, IToastGui toast, IObjectTable players)
+    public Plugin(IDalamudPluginInterface pluginInterface, ICommandManager commandManager, IChatGui chat, IPluginLog log, ITextureProvider textures, IToastGui toast, IObjectTable players, ITargetManager targets)
     {
         this.pluginInterface = pluginInterface;
         this.commandManager = commandManager;
@@ -42,6 +42,11 @@ public sealed class Plugin : IDalamudPlugin
         this.tells = new UnoTells(this.app, chat, toast);
         this.ears = new TriviaEars(this.app, chat, players);
         this.app.Posture = (name, world) => PlayerPosture.Nearby(players, name, world);
+        this.app.TargetName = () =>
+        {
+            var name = targets.Target?.Name.TextValue?.Trim();
+            return string.IsNullOrWhiteSpace(name) ? null : name;
+        };
         this.main = new MainWindow(this.app, LoadLogo(directory, textures));
         this.host = new LiveHostWindow(this.app);
         this.compact = new CompactHostWindow(this.app);

@@ -83,6 +83,24 @@ internal sealed class UiSession
 
     public int TellShout { get; set; }
 
+    public string? YearbookFor { get; set; }
+
+    public string YearbookSeat { get; set; } = "";
+
+    public string YearbookFriend { get; set; } = "";
+
+    public string? YearbookLock { get; set; }
+
+    public string? YearbookWalk { get; set; }
+
+    public string? SurveyFor { get; set; }
+
+    public string SurveyTeamA { get; set; } = "";
+
+    public string SurveyTeamB { get; set; } = "";
+
+    public string? SurveyConfirm { get; set; }
+
     public string? TriviaYellKey { get; set; }
 
     public Dictionary<string, int> TriviaYells { get; } = new(StringComparer.Ordinal);
@@ -161,6 +179,8 @@ internal sealed class HorizonApp
     public PlannerSync? Sync { get; set; }
 
     public Func<string, string?, bool?>? Posture { get; set; }
+
+    public Func<string?>? TargetName { get; set; }
 
     public ILog Log { get; }
 

@@ -640,6 +640,12 @@ public sealed class GameProgress
 
     public TriviaLive? Trivia { get; set; }
 
+    public YearbookLive? Yearbook { get; set; }
+
+    public SurveyLive? Survey { get; set; }
+
+    public RoverLive? Rover { get; set; }
+
     public void Normalize()
     {
         this.RevealedRoundIds ??= [];
@@ -648,7 +654,106 @@ public sealed class GameProgress
         this.Votes ??= new(StringComparer.Ordinal);
         this.MatchWinners ??= new(StringComparer.Ordinal);
         this.Trivia?.Normalize();
+        this.Yearbook?.Normalize();
+        this.Survey?.Normalize();
+        this.Rover?.Normalize();
     }
+}
+
+public sealed class SurveyLive
+{
+    public string TeamA { get; set; } = "";
+
+    public string TeamB { get; set; } = "";
+
+    public int ScoreA { get; set; }
+
+    public int ScoreB { get; set; }
+
+    public string Playing { get; set; } = "";
+
+    public int Strikes { get; set; }
+
+    public bool Stealing { get; set; }
+
+    public string Awarded { get; set; } = "";
+
+    public List<int> Revealed { get; set; } = [];
+
+    public List<string> Owners { get; set; } = [];
+
+    public List<int> Paid { get; set; } = [];
+
+    public void Normalize()
+    {
+        this.TeamA ??= "";
+        this.TeamB ??= "";
+        this.Playing ??= "";
+        this.Awarded ??= "";
+        this.Revealed ??= [];
+        this.Owners ??= [];
+        this.Paid ??= [];
+        if (this.Strikes < 0)
+            this.Strikes = 0;
+        if (this.Strikes > 3)
+            this.Strikes = 3;
+    }
+}
+
+public sealed class RoverLive
+{
+    public string Target { get; set; } = "";
+
+    public int? TargetRoll { get; set; }
+
+    public string Other { get; set; } = "";
+
+    public int? OtherRoll { get; set; }
+
+    public void Normalize()
+    {
+        this.Target ??= "";
+        this.Other ??= "";
+    }
+}
+
+public sealed class YearbookLive
+{
+    public string Seat { get; set; } = "";
+
+    public string Friend { get; set; } = "";
+
+    public string? Locked { get; set; }
+
+    public string Outcome { get; set; } = "";
+
+    public bool Fifty { get; set; }
+
+    public bool Room { get; set; }
+
+    public bool FriendUsed { get; set; }
+
+    public bool RoomOpen { get; set; }
+
+    public List<string> Hidden { get; set; } = [];
+
+    public List<YearbookVote> Votes { get; set; } = [];
+
+    public void Normalize()
+    {
+        this.Seat ??= "";
+        this.Friend ??= "";
+        this.Outcome ??= "";
+        this.Hidden ??= [];
+        this.Votes ??= [];
+    }
+}
+
+public sealed class YearbookVote
+{
+    public string Name { get; set; } = "";
+
+    public string Choice { get; set; } = "";
 }
 
 public sealed class TriviaLive

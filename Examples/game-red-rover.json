@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "templateId": "tpl-red-rover",
+  "name": "Red Rover",
+  "description": "Yell for the target to come over, then keep the two rolls.",
+  "category": "Party",
+  "formats": ["Custom"],
+  "rules": "Target someone and press Yell. The line is /yell Red Rover, Red Rover send <t> right over! The next roll from that player and the next roll from the other team stay on the tracker. Reset rolls clears both numbers.",
+  "defaultPrize": "",
+  "scoringMethod": "Two rolls",
+  "participationMethod": "Two players",
+  "hostNotes": "Keep the Red Rover window open while they roll.",
+  "rounds": []
+}

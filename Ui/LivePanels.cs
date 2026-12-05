@@ -46,6 +46,24 @@ internal static class GameBoard
             return;
         }
 
+        if (Yearbook.Is(game))
+        {
+            YearbookPanel.Draw(app, ev, game, progress);
+            return;
+        }
+
+        if (NameSomething.Is(game))
+        {
+            NameSomethingPanel.Draw(app, ev, game, progress);
+            return;
+        }
+
+        if (RedRover.Is(game))
+        {
+            RedRoverPanel.Draw(app, ev, game, progress);
+            return;
+        }
+
         if (!UnoTournament.IsUno(game) && UsesRoster(game))
             Registration(app, ev, game, progress);
 
@@ -132,6 +150,18 @@ internal static class GameBoard
         {
             Deathroll.Reset(game, progress);
         }
+        else if (Yearbook.Is(game))
+        {
+            progress.Yearbook = null;
+        }
+        else if (NameSomething.Is(game))
+        {
+            progress.Survey = null;
+        }
+        else if (RedRover.Is(game))
+        {
+            progress.Rover = null;
+        }
         else if (game.Tournament is not null)
         {
             game.Tournament.Matches.Clear();
@@ -149,6 +179,24 @@ internal static class GameBoard
     {
         var state = app.Store.StateFor(ev.EventId);
         var progress = HostController.PeekGame(state, game.InstanceId);
+        if (Yearbook.Is(game))
+        {
+            YearbookPanel.Compact(app, ev, game, progress);
+            return;
+        }
+
+        if (NameSomething.Is(game))
+        {
+            NameSomethingPanel.Compact(app, ev, game, progress);
+            return;
+        }
+
+        if (RedRover.Is(game))
+        {
+            RedRoverPanel.Compact(app, ev, game, progress);
+            return;
+        }
+
         if (TriviaScore.IsTrivia(game))
         {
             var asked = TriviaScore.Current(game, progress);

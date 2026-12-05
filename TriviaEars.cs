@@ -23,7 +23,7 @@ internal sealed class TriviaEars : IDisposable
     private readonly HorizonApp app;
     private readonly IChatGui chat;
     private readonly IObjectTable players;
-    private readonly ConcurrentQueue<(string Name, string? World, string Message, bool Local)> waiting = new();
+    private readonly ConcurrentQueue<(string Name, string? World, string Message, bool Local, bool Roll)> waiting = new();
 
     public TriviaEars(HorizonApp app, IChatGui chat, IObjectTable players)
     {
@@ -36,7 +36,7 @@ internal sealed class TriviaEars : IDisposable
     public void Flush()
     {
         while (this.waiting.TryDequeue(out var heard))
-            this.Apply(heard.Name, heard.World, heard.Message, heard.Local);
+            this.Apply(heard.Name, heard.World, heard.Message, heard.Local, heard.Roll);
     }
 
     public void Dispose() => this.chat.ChatMessage -= this.OnChat;
@@ -45,13 +45,20 @@ internal sealed class TriviaEars : IDisposable
     {
         try
         {
-            if (!Channels.Contains(message.LogKind))
-                return;
-
             var text = message.OriginalMessage.ExtractText();
             if (string.IsNullOrWhiteSpace(text))
                 text = message.Message.TextValue;
-            text = ChatLines.Body((text ?? "").Trim());
+            text = (text ?? "").Trim();
+            if (RedRover.TryRoll(text, out var roller, out var number))
+            {
+                this.waiting.Enqueue((roller ?? "", null, number.ToString(), roller is null, true));
+                return;
+            }
+
+            if (!Channels.Contains(message.LogKind))
+                return;
+
+            text = ChatLines.Body(text);
             if (text.Length == 0 || text.StartsWith('/'))
                 return;
 
@@ -70,7 +77,7 @@ internal sealed class TriviaEars : IDisposable
 
             if (name.Length == 0)
                 name = (sender.TextValue ?? "").Trim();
-            this.waiting.Enqueue((name, world, text, name.Length == 0 || this.IsLocal(name)));
+            this.waiting.Enqueue((name, world, text, name.Length == 0 || this.IsLocal(name), false));
         }
         catch (Exception ex)
         {
@@ -78,8 +85,14 @@ internal sealed class TriviaEars : IDisposable
         }
     }
 
-    private void Apply(string name, string? world, string message, bool local)
+    private void Apply(string name, string? world, string message, bool local, bool roll)
     {
+        if (roll)
+        {
+            this.ApplyRoll(name, message, local);
+            return;
+        }
+
         var truths = TwoTruths.Listening(this.app.Store);
         if (truths is not null)
         {
@@ -91,6 +104,13 @@ internal sealed class TriviaEars : IDisposable
         if (send is not null)
         {
             this.ApplySend(send.Value.Event, send.Value.Game, name, world, message, local);
+            return;
+        }
+
+        var yearbook = Yearbook.Listening(this.app.Store);
+        if (yearbook is not null)
+        {
+            this.ApplyYearbook(yearbook.Value.Event, yearbook.Value.Game, name, message, local);
             return;
         }
 
@@ -144,6 +164,43 @@ internal sealed class TriviaEars : IDisposable
             name = "Someone";
 
         TwoTruths.Hear(progress, name, world, message, round?.RoundId);
+        this.app.Store.MarkState(ev.EventId);
+    }
+
+    private void ApplyYearbook(EventDocument ev, GameInstance game, string name, string message, bool local)
+    {
+        var progress = HostController.EditGame(this.app.Store.StateFor(ev.EventId), game.InstanceId);
+        var round = Yearbook.Current(game, progress);
+        if (round is null)
+            return;
+
+        if (name.Length == 0 && local)
+            name = this.players.LocalPlayer?.Name.TextValue?.Trim() ?? "";
+        if (name.Length == 0)
+            return;
+
+        if (!Yearbook.Hear(progress, round, name, message))
+            return;
+
+        this.app.Store.MarkState(ev.EventId);
+    }
+
+    private void ApplyRoll(string name, string message, bool local)
+    {
+        var desk = RedRover.Listening(this.app.Store);
+        if (desk is null || !int.TryParse(message, out var roll))
+            return;
+
+        if (name.Length == 0 && local)
+            name = this.players.LocalPlayer?.Name.TextValue?.Trim() ?? "";
+        if (name.Length == 0)
+            return;
+
+        var ev = desk.Value.Event;
+        var progress = HostController.EditGame(this.app.Store.StateFor(ev.EventId), desk.Value.Game.InstanceId);
+        if (!RedRover.Hear(progress, name, roll))
+            return;
+
         this.app.Store.MarkState(ev.EventId);
     }
 
