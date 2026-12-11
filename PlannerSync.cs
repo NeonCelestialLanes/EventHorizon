@@ -425,7 +425,7 @@ internal sealed class PlannerSync : IDisposable
                 if (found is null || token.IsCancellationRequested)
                 {
                     if (this.Sharing)
-                        this.Error = "No planner with that code is on this network. If they are somewhere else, paste the longer address they copied.";
+                        this.Error = "No planner with that code is on this network. Paste the longer address they copied. If Windows asks, allow the game on private networks.";
                     return;
                 }
 
@@ -480,41 +480,91 @@ internal sealed class PlannerSync : IDisposable
 
     private static async Task<IPEndPoint?> ListenForBeacon(string code, CancellationToken token)
     {
-        using var udp = new UdpClient();
-        udp.Client.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.ReuseAddress, true);
-        udp.Client.Bind(new IPEndPoint(IPAddress.Any, DiscoveryPort));
-        var until = DateTime.UtcNow.AddSeconds(8);
-        while (!token.IsCancellationRequested && DateTime.UtcNow < until)
+        var sockets = OpenSockets();
+        if (sockets.Count == 0)
+            return null;
+
+        try
         {
-            using var wait = CancellationTokenSource.CreateLinkedTokenSource(token);
-            wait.CancelAfter(TimeSpan.FromSeconds(1));
+            using var search = CancellationTokenSource.CreateLinkedTokenSource(token);
+            search.CancelAfter(TimeSpan.FromSeconds(8));
+            var found = new TaskCompletionSource<IPEndPoint?>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var tasks = sockets.Select(item => SeekOn(item, code, found, search.Token)).ToArray();
+            var completed = Task.WhenAll(tasks).ContinueWith(
+                _ => found.TrySetResult(null),
+                CancellationToken.None,
+                TaskContinuationOptions.None,
+                TaskScheduler.Default);
+            var result = await found.Task.ConfigureAwait(false);
+            search.Cancel();
             try
             {
-                var result = await udp.ReceiveAsync(wait.Token);
-                var text = Encoding.ASCII.GetString(result.Buffer);
-                var parts = text.Split(' ');
-                if (parts.Length == 3 && parts[0] == "EH1" && string.Equals(parts[1], code, StringComparison.OrdinalIgnoreCase) && int.TryParse(parts[2], out var port))
-                    return new IPEndPoint(((IPEndPoint)result.RemoteEndPoint).Address, port);
+                await completed.ConfigureAwait(false);
             }
-            catch (OperationCanceledException) when (!token.IsCancellationRequested)
+            catch (Exception)
             {
-                // Keep listening until the search window ends.
+                // One adapter stopped listening.
             }
-        }
 
-        return null;
+            return result;
+        }
+        finally
+        {
+            foreach (var item in sockets)
+                item.Dispose();
+        }
     }
 
     private async Task BeaconLoop(string code, int port, CancellationToken token)
     {
+        var sockets = OpenSockets();
+        if (sockets.Count == 0)
+        {
+            this.Error = "This computer could not announce the sync code on the network.";
+            return;
+        }
+
+        var payload = Encoding.ASCII.GetBytes("EH1 " + code + " " + port);
+        var tasks = sockets.Select(item => this.AnnounceOn(item, payload, code, port, token)).ToArray();
         try
         {
-            using var udp = new UdpClient { EnableBroadcast = true };
-            var payload = Encoding.ASCII.GetBytes("EH1 " + code + " " + port);
+            await Task.WhenAll(tasks).ConfigureAwait(false);
+        }
+        catch (Exception)
+        {
+            if (!token.IsCancellationRequested)
+                this.Error = "This computer could not announce the sync code on the network.";
+        }
+        finally
+        {
+            foreach (var item in sockets)
+                item.Dispose();
+        }
+    }
+
+    private async Task AnnounceOn(LanSocket socket, byte[] payload, string code, int port, CancellationToken token)
+    {
+        var reply = Encoding.ASCII.GetBytes("EH1 " + code + " " + port);
+        try
+        {
             while (!token.IsCancellationRequested)
             {
-                await udp.SendAsync(payload, new IPEndPoint(IPAddress.Broadcast, DiscoveryPort), token);
-                await Task.Delay(1000, token);
+                SendBeacon(socket, payload);
+                using var slice = CancellationTokenSource.CreateLinkedTokenSource(token);
+                slice.CancelAfter(TimeSpan.FromMilliseconds(400));
+                try
+                {
+                    var result = await socket.Client.ReceiveAsync(slice.Token).ConfigureAwait(false);
+                    var text = Encoding.ASCII.GetString(result.Buffer);
+                    if (!IsQuery(text, code))
+                        continue;
+
+                    socket.Client.Send(reply, reply.Length, result.RemoteEndPoint);
+                }
+                catch (OperationCanceledException) when (!token.IsCancellationRequested)
+                {
+                    // Send the next announcement.
+                }
             }
         }
         catch (OperationCanceledException)
@@ -523,7 +573,43 @@ internal sealed class PlannerSync : IDisposable
         }
         catch (Exception)
         {
-            this.Error = "This computer could not announce the sync code on the network.";
+            // This adapter stopped. The others keep announcing.
+        }
+    }
+
+    private static async Task SeekOn(LanSocket socket, string code, TaskCompletionSource<IPEndPoint?> found, CancellationToken token)
+    {
+        var query = Encoding.ASCII.GetBytes("EH1? " + code);
+        try
+        {
+            while (!token.IsCancellationRequested && !found.Task.IsCompleted)
+            {
+                SendBeacon(socket, query);
+                using var slice = CancellationTokenSource.CreateLinkedTokenSource(token);
+                slice.CancelAfter(TimeSpan.FromMilliseconds(400));
+                try
+                {
+                    var result = await socket.Client.ReceiveAsync(slice.Token).ConfigureAwait(false);
+                    var text = Encoding.ASCII.GetString(result.Buffer);
+                    if (!TryReadBeacon(text, code, out var port))
+                        continue;
+
+                    found.TrySetResult(new IPEndPoint(result.RemoteEndPoint.Address, port));
+                    return;
+                }
+                catch (OperationCanceledException) when (!token.IsCancellationRequested)
+                {
+                    // Ask again.
+                }
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // The search ended.
+        }
+        catch (Exception)
+        {
+            // This adapter could not hear the other planner.
         }
     }
 
@@ -577,20 +663,175 @@ internal sealed class PlannerSync : IDisposable
 
     private static string? LocalAddress()
     {
+        var adapters = LanAdapters().ToList();
+        var best = adapters.FirstOrDefault(item => item.Routed && !item.Virtual);
+        if (best.Address is null)
+            best = adapters.FirstOrDefault(item => !item.Virtual);
+        if (best.Address is null)
+            best = adapters.FirstOrDefault();
+        return best.Address?.ToString();
+    }
+
+    internal static bool TryReadBeacon(string text, string code, out int port)
+    {
+        port = 0;
+        var parts = text.Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        return parts.Length == 3
+            && parts[0] == "EH1"
+            && string.Equals(parts[1], code, StringComparison.OrdinalIgnoreCase)
+            && int.TryParse(parts[2], out port)
+            && port is > 0 and < 65536;
+    }
+
+    internal static IPAddress? SubnetBroadcast(IPAddress address, IPAddress? mask)
+    {
+        if (mask is null)
+            return null;
+
+        var ip = address.GetAddressBytes();
+        var bits = mask.GetAddressBytes();
+        if (ip.Length != 4 || bits.Length != 4)
+            return null;
+
+        var hostBits = false;
+        var broadcast = new byte[4];
+        for (var index = 0; index < 4; index++)
+        {
+            if (bits[index] != 255)
+                hostBits = true;
+            broadcast[index] = (byte)(ip[index] | ~bits[index]);
+        }
+
+        return hostBits ? new IPAddress(broadcast) : null;
+    }
+
+    private static bool IsQuery(string text, string code)
+    {
+        var parts = text.Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        return parts.Length == 2
+            && parts[0] == "EH1?"
+            && string.Equals(parts[1], code, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static void SendBeacon(LanSocket socket, byte[] payload)
+    {
+        TrySend(socket.Client, payload, IPAddress.Broadcast);
+        if (socket.Broadcast is not null)
+            TrySend(socket.Client, payload, socket.Broadcast);
+    }
+
+    private static void TrySend(UdpClient client, byte[] payload, IPAddress destination)
+    {
+        try
+        {
+            client.Send(payload, payload.Length, new IPEndPoint(destination, DiscoveryPort));
+        }
+        catch (SocketException)
+        {
+            // This adapter cannot broadcast. The others still can.
+        }
+    }
+
+    private static List<LanSocket> OpenSockets()
+    {
+        for (var attempt = 0; attempt < 6; attempt++)
+        {
+            var sockets = BindAll();
+            if (sockets.Count > 0)
+                return sockets;
+
+            Thread.Sleep(200);
+        }
+
+        return [];
+    }
+
+    private static List<LanSocket> BindAll()
+    {
+        var sockets = new List<LanSocket>();
+        foreach (var adapter in LanAdapters())
+        {
+            try
+            {
+                var client = new UdpClient(new IPEndPoint(adapter.Address, DiscoveryPort));
+                client.EnableBroadcast = true;
+                sockets.Add(new LanSocket(client, adapter.Broadcast));
+            }
+            catch (SocketException)
+            {
+                // Another adapter can still carry the code.
+            }
+        }
+
+        if (sockets.Count > 0)
+            return sockets;
+
+        try
+        {
+            var client = new UdpClient(DiscoveryPort);
+            client.EnableBroadcast = true;
+            sockets.Add(new LanSocket(client, null));
+        }
+        catch (SocketException)
+        {
+            // The discovery port is busy.
+        }
+
+        return sockets;
+    }
+
+    private static IEnumerable<LanAdapter> LanAdapters()
+    {
         foreach (var adapter in NetworkInterface.GetAllNetworkInterfaces())
         {
             if (adapter.OperationalStatus != OperationalStatus.Up || adapter.NetworkInterfaceType == NetworkInterfaceType.Loopback)
                 continue;
 
+            var routed = adapter.GetIPProperties().GatewayAddresses.Any(item =>
+                item.Address.AddressFamily == AddressFamily.InterNetwork && !item.Address.Equals(IPAddress.Any));
+            var virtualAdapter = IsVirtual(adapter);
             foreach (var address in adapter.GetIPProperties().UnicastAddresses)
             {
-                if (address.Address.AddressFamily == AddressFamily.InterNetwork && !IPAddress.IsLoopback(address.Address))
-                    return address.Address.ToString();
+                if (address.Address.AddressFamily != AddressFamily.InterNetwork || IPAddress.IsLoopback(address.Address) || IsAutomatic(address.Address))
+                    continue;
+
+                yield return new LanAdapter(address.Address, SubnetBroadcast(address.Address, address.IPv4Mask), routed, virtualAdapter);
             }
         }
-
-        return null;
     }
+
+    private static bool IsAutomatic(IPAddress address)
+    {
+        var bytes = address.GetAddressBytes();
+        return bytes.Length == 4 && bytes[0] == 169 && bytes[1] == 254;
+    }
+
+    private static bool IsVirtual(NetworkInterface adapter)
+    {
+        if (adapter.NetworkInterfaceType is NetworkInterfaceType.Tunnel)
+            return true;
+
+        var text = adapter.Name + " " + adapter.Description;
+        return text.Contains("Hyper-V", StringComparison.OrdinalIgnoreCase)
+            || text.Contains("vEthernet", StringComparison.OrdinalIgnoreCase)
+            || text.Contains("WSL", StringComparison.OrdinalIgnoreCase)
+            || text.Contains("VirtualBox", StringComparison.OrdinalIgnoreCase)
+            || text.Contains("VMware", StringComparison.OrdinalIgnoreCase)
+            || text.Contains("Bluetooth", StringComparison.OrdinalIgnoreCase)
+            || text.Contains("Teredo", StringComparison.OrdinalIgnoreCase)
+            || text.Contains("isatap", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private sealed class LanSocket(UdpClient client, IPAddress? broadcast) : IDisposable
+    {
+        public UdpClient Client { get; } = client;
+
+        public IPAddress? Broadcast { get; } = broadcast;
+
+        public void Dispose() => this.Client.Dispose();
+    }
+
+    private readonly record struct LanAdapter(IPAddress Address, IPAddress? Broadcast, bool Routed, bool Virtual);
 
     private sealed class Peer(Stream stream, string origin)
     {

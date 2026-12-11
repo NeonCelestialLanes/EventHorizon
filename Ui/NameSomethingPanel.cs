@@ -278,7 +278,7 @@ internal static class NameSomethingPanel
         {
             foreach (var line in lines)
                 CrowdYell.Send(line);
-            app.Note("Announced in shout.");
+            app.Note("Announced in yell.");
         }
         catch (Exception ex)
         {

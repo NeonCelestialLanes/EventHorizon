@@ -31,7 +31,7 @@ internal static class TellWordBox
         try
         {
             CrowdYell.Send(line);
-            app.Note("Shouted the tell word.");
+            app.Note("Yelled the tell word.");
         }
         catch (Exception ex)
         {

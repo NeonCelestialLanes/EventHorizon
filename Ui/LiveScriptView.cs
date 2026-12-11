@@ -84,7 +84,7 @@ internal static class LiveScriptView
             ImGui.TextWrapped(paragraph.Spoken);
             ImGui.PopStyleColor();
             if (paragraph.Split)
-                Chrome.Muted("This paragraph is longer than one shout (" + ChatLines.YellLimit + " characters, including /sh). Copy it in " + paragraph.Parts.Count + " parts. The spoken script is unchanged.");
+                Chrome.Muted("This paragraph is longer than one yell (" + ChatLines.YellLimit + " characters, including /yell). Copy it in " + paragraph.Parts.Count + " parts. The spoken script is unchanged.");
 
             for (var part = 0; part < paragraph.Parts.Count; part++)
             {

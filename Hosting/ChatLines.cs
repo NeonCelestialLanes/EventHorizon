@@ -6,7 +6,7 @@ internal static class ChatLines
 {
     public const int YellLimit = 500;
 
-    public const string Command = "/sh ";
+    public const string Command = "/yell ";
 
     private static readonly string[] Commands = ["/shout", "/yell", "/sh"];
 

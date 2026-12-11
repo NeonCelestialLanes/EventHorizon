@@ -151,7 +151,7 @@ internal static class TwoTruths
     public static IReadOnlyList<string> RoundYell(IReadOnlyList<ScriptDocument> scripts, GameRound round)
     {
         var paragraph = RoundCue.Paste(scripts, round);
-        return paragraph.Length == 0 ? [] : ScriptSpeech.Fit("/sh " + paragraph);
+        return paragraph.Length == 0 ? [] : ScriptSpeech.Fit("/yell " + paragraph);
     }
 
     public static IReadOnlyList<string> AnswerYell(IReadOnlyList<ScriptDocument> scripts, GameRound round)
@@ -160,7 +160,7 @@ internal static class TwoTruths
         if (letter.Length != 1)
             return [];
 
-        var lead = "/sh And the fake Chirp was... " + letter + "!";
+        var lead = "/yell And the fake Chirp was... " + letter + "!";
         var lines = new List<string>();
         foreach (var tail in Tails(Others(round, letter)))
             lines.Add(tail.Length == 0 ? lead : lead + " " + tail);
@@ -326,7 +326,7 @@ internal static class TwoTruths
 
         var shown = rows.Where(row => row.Rank <= 3).ToList();
         var entries = shown.Select(row => Place(row.Rank) + ": " + row.Label + " (" + row.Points + " " + PointWord(row.Points) + ")").ToList();
-        var header = "/sh TWO TRUTHS LEADERBOARD! After " + Count(done, "round") + ", here's where we stand! ";
+        var header = "/yell TWO TRUTHS LEADERBOARD! After " + Count(done, "round") + ", here's where we stand! ";
         var tail = left > 0
             ? " We've still got " + Count(left, "round") + " to go, so it's anyone's game!"
             : " That's every round.";
@@ -339,7 +339,7 @@ internal static class TwoTruths
             return [];
 
         var entries = rows.Select(row => Place(row.Rank) + " - " + row.Label + ": " + row.Points + (row.Points == 1 ? " pt" : " pts")).ToList();
-        return TriviaScore.Pack("/sh TWO TRUTHS SCORES: ", entries, " | ", null);
+        return TriviaScore.Pack("/yell TWO TRUTHS SCORES: ", entries, " | ", null);
     }
 
     public static IReadOnlyList<string> Standings(IReadOnlyList<TruthRow> rows, int left)
@@ -365,10 +365,10 @@ internal static class TwoTruths
         var tail = left > 0
             ? " We've still got plenty of rounds left, so keep those guesses coming!"
             : " That's the last of the rounds.";
-        var line = "/sh All right, everybody! Let's take a look at our Two Truths standings! " + clause + "." + tail;
+        var line = "/yell All right, everybody! Let's take a look at our Two Truths standings! " + clause + "." + tail;
         return line.Length <= ChatLines.YellLimit
             ? [line]
-            : TriviaScore.Pack("/sh Two Truths standings: ", groups.SelectMany(group => group).Select(row => Place(row.Rank) + " " + row.Label + " (" + row.Points + ")").ToList(), ", ", null);
+            : TriviaScore.Pack("/yell Two Truths standings: ", groups.SelectMany(group => group).Select(row => Place(row.Rank) + " " + row.Label + " (" + row.Points + ")").ToList(), ", ", null);
     }
 
     public static IReadOnlyList<string> WinnerYell(IReadOnlyList<ScriptDocument> scripts, IReadOnlyList<TruthRow> rows)
@@ -377,11 +377,11 @@ internal static class TwoTruths
         if (leaders.Count == 0)
             return [];
         if (leaders.Count > 1)
-            return ScriptSpeech.Fit("/sh Two Truths is tied! " + JoinNames(leaders.Select(row => row.Label)) + " are tied with " + leaders[0].Points + " " + PointWord(leaders[0].Points) + ".");
+            return ScriptSpeech.Fit("/yell Two Truths is tied! " + JoinNames(leaders.Select(row => row.Label)) + " are tied with " + leaders[0].Points + " " + PointWord(leaders[0].Points) + ".");
 
         var template = WinnerTemplate(scripts);
         var line = template.Length == 0
-            ? "/sh Congratulations to " + leaders[0].Label + "! You've just won yourself 1,250 Aether Coins! Apparently, spending too much time on Chirper really does pay off!"
+            ? "/yell Congratulations to " + leaders[0].Label + "! You've just won yourself 1,250 Aether Coins! Apparently, spending too much time on Chirper really does pay off!"
             : template.Replace("[WINNER]", leaders[0].Label, StringComparison.OrdinalIgnoreCase);
         line = ChatLines.AsShout(line);
         return ScriptSpeech.Fit(line);

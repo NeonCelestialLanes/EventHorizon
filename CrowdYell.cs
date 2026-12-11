@@ -5,7 +5,7 @@ namespace EventHorizon;
 
 internal static class CrowdYell
 {
-    public static unsafe void Send(string line) => SendAs(line, "That shout is longer than chat allows.");
+    public static unsafe void Send(string line) => SendAs(line, "That yell is longer than chat allows.");
 
     private static unsafe void SendAs(string line, string tooLong)
     {

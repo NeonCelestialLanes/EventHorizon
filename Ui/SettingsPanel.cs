@@ -50,7 +50,7 @@ internal static class SettingsPanel
         var spare = ImGui.GetContentRegionAvail().Y - (line * 3.4f);
         if (spare > 0f)
             ImGui.SetCursorPosY(ImGui.GetCursorPosY() + spare);
-        Chrome.Muted("Short codes work on the same network. If Windows asks, allow Event Horizon on private networks.");
+        Chrome.Muted("Short codes work on the same network. If Windows asks, allow the game on private networks.");
         ImGui.EndChild();
     }
 

@@ -331,7 +331,7 @@ internal static class YearbookPanel
         {
             foreach (var line in lines)
                 CrowdYell.Send(line);
-            app.Note("Announced in shout.");
+            app.Note("Announced in yell.");
         }
         catch (Exception ex)
         {

@@ -342,7 +342,7 @@ internal static class TriviaPanel
         }
 
         if (lines.Any(line => line.Length > TriviaScore.YellLimit))
-            ImGui.TextDisabled("One shout is longer than chat allows. The names were not shortened.");
+            ImGui.TextDisabled("One yell is longer than chat allows. The names were not shortened.");
         ChatCopy.Button(app, key, lines, label, "There are no scores to copy yet.");
     }
 
@@ -374,9 +374,9 @@ internal static class TriviaPanel
             ImGui.TextDisabled("Last three seconds");
         else if (clock.Done)
             ImGui.TextDisabled("Time is up");
-        ImGui.TextDisabled("Shouts last call at 15 seconds, then 3 at 10, 2 at 6, and 1 at 2.");
+        ImGui.TextDisabled("Yells last call at 15 seconds, then 3 at 10, 2 at 6, and 1 at 2.");
         if (app.Sync is { Sharing: true } && running && !owned)
-            ImGui.TextDisabled("Start the timer to shout the countdown from this computer.");
+            ImGui.TextDisabled("Start the timer to yell the countdown from this computer.");
         if (Chrome.Button((owned && !clock.Done ? "Restart timer##" : "Start timer##") + questionId))
         {
             var restartedAt = DateTimeOffset.Now;
@@ -432,7 +432,7 @@ internal static class TriviaPanel
         {
             foreach (var line in lines)
                 CrowdYell.Send(line);
-            app.Note("Announced in shout.");
+            app.Note("Announced in yell.");
         }
         catch (Exception ex)
         {

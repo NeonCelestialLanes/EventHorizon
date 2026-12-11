@@ -13,7 +13,7 @@ internal static class Deathroll
     }
 
     public static string Announcement(string champion, string prize) =>
-        "/sh " + champion.Trim() + " wins Deathroll! Every match was two players, and they rolled through the bracket. Congratulations! You've won " + prize.Trim() + "!";
+        "/yell " + champion.Trim() + " wins Deathroll! Every match was two players, and they rolled through the bracket. Congratulations! You've won " + prize.Trim() + "!";
 
     public static void Reset(GameInstance game, GameProgress progress)
     {

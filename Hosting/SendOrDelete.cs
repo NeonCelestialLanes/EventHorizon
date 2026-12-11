@@ -6,7 +6,7 @@ namespace EventHorizon.Hosting;
 
 internal static class SendOrDelete
 {
-    public const string QuestionYell = "/sh Would they send or delete this chirp?";
+    public const string QuestionYell = "/yell Would they send or delete this chirp?";
 
     public static bool Is(GameInstance game)
     {
@@ -70,7 +70,7 @@ internal static class SendOrDelete
         if (winner.Length == 0)
             return "";
 
-        return "/sh And we've got our last player standing! Congratulations to " + winner + ", who wins " + Prize(ev, game) + "! Let's give our winner a round of applause!";
+        return "/yell And we've got our last player standing! Congratulations to " + winner + ", who wins " + Prize(ev, game) + "! Let's give our winner a round of applause!";
     }
 
     public static string Chirp(GameRound round)
@@ -90,7 +90,7 @@ internal static class SendOrDelete
     public static string ChirpYell(GameRound round)
     {
         var chirp = Chirp(round);
-        return chirp.Length == 0 ? "" : "/sh " + chirp;
+        return chirp.Length == 0 ? "" : "/yell " + chirp;
     }
 
     public static string StaffName(GameRound round)
@@ -109,7 +109,7 @@ internal static class SendOrDelete
             return "";
 
         var staff = StaffName(round);
-        return "/sh " + (staff.Length == 0 ? "They" : staff) + " chose... " + answer + "!";
+        return "/yell " + (staff.Length == 0 ? "They" : staff) + " chose... " + answer + "!";
     }
 
     private static string Winner(GameProgress progress)

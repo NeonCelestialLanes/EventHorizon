@@ -40,12 +40,6 @@ internal static class GameBoard
         if (!string.IsNullOrWhiteSpace(game.Rules))
             Chrome.Muted(game.Rules);
 
-        if (TriviaScore.IsTrivia(game))
-        {
-            TriviaPanel.Draw(app, ev, game, progress);
-            return;
-        }
-
         if (Yearbook.Is(game))
         {
             YearbookPanel.Draw(app, ev, game, progress);
@@ -61,6 +55,12 @@ internal static class GameBoard
         if (RedRover.Is(game))
         {
             RedRoverPanel.Draw(app, ev, game, progress);
+            return;
+        }
+
+        if (TriviaScore.IsTrivia(game))
+        {
+            TriviaPanel.Draw(app, ev, game, progress);
             return;
         }
 
@@ -606,7 +606,7 @@ internal static class GameBoard
             return ChatLines.Yells(round.Announcement);
 
         var prompt = round.Prompt?.Trim() ?? "";
-        return prompt.Length == 0 ? [] : ScriptSpeech.Fit("/sh " + prompt);
+        return prompt.Length == 0 ? [] : ScriptSpeech.Fit("/yell " + prompt);
     }
 
     private static void Prompt(HorizonApp app, GameRound round)
@@ -1577,7 +1577,7 @@ internal static class LiveHostPanel
             return line;
 
         var spoken = (script.SpokenText ?? "").Replace('\n', ' ').Replace('\r', ' ').Trim();
-        return spoken.Length == 0 ? "" : "/sh " + spoken;
+        return spoken.Length == 0 ? "" : "/yell " + spoken;
     }
 
     private static GameInstance? OpenGame(EventDocument ev, LiveEventState state, ScheduleActivity? current)
