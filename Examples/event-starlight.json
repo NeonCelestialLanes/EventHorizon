@@ -274,9 +274,9 @@
   "prizes": [
     { "prizeId": "prz-send", "gameInstanceId": "gme-send", "rewardType": "Gil", "amount": 50000, "notes": "Hand the gil over yourself." },
     { "prizeId": "prz-truths", "gameInstanceId": "gme-truths", "rewardType": "Item", "rewardName": "A glow-star hairpin", "allowMultipleWinners": false },
-    { "prizeId": "prz-tags", "contestId": "cst-tags", "rewardType": "AetherCoins", "amount": 100, "allowMultipleWinners": true, "notes": "Split it if two people finish together." },
-    { "prizeId": "prz-uno", "gameInstanceId": "gme-uno", "rewardType": "AetherCoins", "amount": 2000, "rewardName": "Uno champion", "notes": "Hand the coins over yourself. The plugin does not trade." },
-    { "prizeId": "prz-trivia", "gameInstanceId": "gme-trivia", "rewardType": "AetherCoins", "amount": 1250, "rewardName": "Trivia champion", "notes": "Hand the coins over yourself. The plugin does not trade." }
+    { "prizeId": "prz-tags", "contestId": "cst-tags", "rewardType": "AC", "amount": 100, "allowMultipleWinners": true, "notes": "Split it if two people finish together." },
+    { "prizeId": "prz-uno", "gameInstanceId": "gme-uno", "rewardType": "AC", "amount": 2000, "rewardName": "Uno champion", "notes": "Hand the coins over yourself. The plugin does not trade." },
+    { "prizeId": "prz-trivia", "gameInstanceId": "gme-trivia", "rewardType": "AC", "amount": 1250, "rewardName": "Trivia champion", "notes": "Hand the coins over yourself. The plugin does not trade." }
   ],
   "notes": [
     {

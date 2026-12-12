@@ -268,9 +268,9 @@ Check("uno registration", () =>
     Require(truthTop.Count > 0 && truthTop[0].StartsWith("/yell TWO TRUTHS LEADERBOARD!", StringComparison.Ordinal) && truthTop[0].Contains("Bea") && truthTop[0].Contains("Rio"), truthTop.Count == 0 ? "missing leaderboard" : truthTop[0]);
     var truthNow = TwoTruths.Standings(truthBoard, 11);
     Require(truthNow.Count == 1 && truthNow[0].Contains("tied for first") && truthNow[0].StartsWith("/yell ", StringComparison.Ordinal), truthNow.Count == 0 ? "missing standings" : truthNow[0]);
-    var truthScripts = new List<ScriptDocument> { new() { ScriptId = "scr-truths-cues-chat-7", Title = "Two Truths winner", Announcement = "/yell Congratulations to [WINNER]! You've just won yourself 1,250 Aether Coins!" } };
+    var truthScripts = new List<ScriptDocument> { new() { ScriptId = "scr-truths-cues-chat-7", Title = "Two Truths winner", Announcement = "/yell Congratulations to [WINNER]! You've just won yourself 1,250 AC!" } };
     var truthWin = TwoTruths.WinnerYell(truthScripts, [new TruthRow(1, "Rio", 1)]);
-    Require(truthWin.Count == 1 && truthWin[0] == "/yell Congratulations to Rio! You've just won yourself 1,250 Aether Coins!", truthWin.Count == 0 ? "missing winner" : truthWin[0]);
+    Require(truthWin.Count == 1 && truthWin[0] == "/yell Congratulations to Rio! You've just won yourself 1,250 AC!", truthWin.Count == 0 ? "missing winner" : truthWin[0]);
     var truthTie = TwoTruths.WinnerYell(truthScripts, truthBoard.Take(2).ToList());
     Require(truthTie.Count == 1 && truthTie[0].Contains("tied") && !truthTie[0].Contains("[WINNER]"), truthTie.Count == 0 ? "missing tie" : truthTie[0]);
     var tags = new[] { "Velvet", "Lantern", "Harbor" };
@@ -356,7 +356,7 @@ Check("uno registration", () =>
             {
                 PrizeId = "prz-uno",
                 GameInstanceId = game.InstanceId,
-                RewardType = RewardType.AetherCoins,
+                RewardType = RewardType.AC,
                 Amount = 2000,
             },
         ],
@@ -367,7 +367,7 @@ Check("uno registration", () =>
     UnoTournament.LinkChampion(ev, game, bracket, state);
     Require(state.Prizes["prz-uno"].Status == AwardStatus.Pending && state.Prizes["prz-uno"].Winners[0] == other, "prize is pending");
     var line = UnoTournament.Announcement(other, UnoTournament.PrizeLabel(ev, game));
-    Require(line.StartsWith("/yell ", StringComparison.Ordinal) && line.Contains(other, StringComparison.Ordinal) && line.Contains("2,000 Aether Coins", StringComparison.Ordinal), line);
+    Require(line.StartsWith("/yell ", StringComparison.Ordinal) && line.Contains(other, StringComparison.Ordinal) && line.Contains("2,000 AC", StringComparison.Ordinal), line);
 });
 
 Check("trivia scores", () =>
@@ -427,7 +427,7 @@ Check("trivia scores", () =>
     {
         EventId = "evt-trivia",
         Games = [game],
-        Prizes = [new PrizeEntry { PrizeId = "prz-trivia", GameInstanceId = game.InstanceId, RewardType = RewardType.AetherCoins, Amount = 1250 }],
+        Prizes = [new PrizeEntry { PrizeId = "prz-trivia", GameInstanceId = game.InstanceId, RewardType = RewardType.AC, Amount = 1250 }],
     };
     var state = new LiveEventState { EventId = ev.EventId };
     var filedGame = new GameInstance
@@ -482,7 +482,7 @@ Check("trivia scores", () =>
     Require(parts.Count > 1 && parts.All(line => line.StartsWith("/yell ", StringComparison.Ordinal) && line.Length <= TriviaScore.YellLimit), "long question splits");
     Require(string.Join(" ", parts).Contains("marigold", StringComparison.Ordinal), "question words stay");
     Require(champion.StartsWith("/yell And we have our trivia champion!", StringComparison.Ordinal), champion);
-    Require(champion.Contains("Nova (Sephirot)", StringComparison.Ordinal) && champion.Contains("1,250 Aether Coins", StringComparison.Ordinal), champion);
+    Require(champion.Contains("Nova (Sephirot)", StringComparison.Ordinal) && champion.Contains("1,250 AC", StringComparison.Ordinal), champion);
 
     var top = TriviaScore.TopThree(TriviaScore.Board(progress), 4, 0);
     Require(top.Count > 0 && top[0].StartsWith("/yell ", StringComparison.Ordinal), "top three yell");
@@ -660,6 +660,16 @@ Check("loose enums", () =>
           "schedule": [ { "activityId": "act-1", "title": "Set", "category": "DJ Set" } ] }
         """);
     Require(ev!.Schedule[0].Category == ActivityCategory.DjSet, "DJ Set");
+    var coins = JsonIo.ReadText<EventDocument>("""
+        { "schemaVersion": 1, "eventId": "evt-ac", "eventName": "AC", "date": "2026-01-02",
+          "prizes": [ { "prizeId": "prz-1", "rewardType": "AC", "amount": 1250 } ] }
+        """);
+    var older = JsonIo.ReadText<EventDocument>("""
+        { "schemaVersion": 1, "eventId": "evt-old", "eventName": "Old", "date": "2026-01-02",
+          "prizes": [ { "prizeId": "prz-1", "rewardType": "AetherCoins", "amount": 1250 } ] }
+        """);
+    Require(coins!.Prizes[0].RewardType == RewardType.AC && older!.Prizes[0].RewardType == RewardType.AC, "AC is the reward, and the old name still opens");
+    Require(Labels.Reward(coins.Prizes[0]) == "1250 AC", Labels.Reward(coins.Prizes[0]));
 });
 
 Check("answers stay hidden", () =>
@@ -818,14 +828,14 @@ Check("send winner", () =>
         EventId = "evt-send",
         EventName = "Party",
         Date = "2026-11-14",
-        Prizes = [new PrizeEntry { PrizeId = "prz-send", RewardType = RewardType.AetherCoins, Amount = 1250 }],
+        Prizes = [new PrizeEntry { PrizeId = "prz-send", RewardType = RewardType.AC, Amount = 1250 }],
     };
     var game = new GameInstance { InstanceId = "gme-send", Name = "Send or Delete", PrizeId = "prz-send" };
     var progress = new GameProgress();
     progress.Players.Add(new PlayerRecord { PlayerId = "ply-1", Name = "Nova", World = "Sephirot", Eliminated = true });
     progress.Players.Add(new PlayerRecord { PlayerId = "ply-2", Name = "Bea", World = "Mateus" });
     var yell = SendOrDelete.Yell(ev, game, progress);
-    Require(yell.StartsWith("/yell ", StringComparison.Ordinal) && yell.Contains("Bea (Mateus)") && yell.Contains("1,250 Aether Coins") && !yell.Contains("[WINNER]"), yell);
+    Require(yell.StartsWith("/yell ", StringComparison.Ordinal) && yell.Contains("Bea (Mateus)") && yell.Contains("1,250 AC") && !yell.Contains("[WINNER]"), yell);
     progress.Players[1].Eliminated = true;
     Require(SendOrDelete.Yell(ev, game, progress).Length == 0, "nobody left standing");
     var round = new GameRound

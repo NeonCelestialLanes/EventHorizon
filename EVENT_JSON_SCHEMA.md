@@ -127,7 +127,7 @@ Clue: `clueId`, `content`, `revealTime`, `hostNotes`. `revealTime` is a reminder
 | --- | --- | --- |
 | `prizeId` | string | |
 | `gameInstanceId`, `contestId`, `activityId` | string | Optional links |
-| `rewardType` | enum | `Gil`, `AetherCoins`, `Item`, `Custom` |
+| `rewardType` | enum | `Gil`, `AC`, `Item`, `Custom`. Older files may still say `AetherCoins`. |
 | `rewardName` | string | |
 | `amount` | number | Whole or decimal |
 | `allowMultipleWinners` | boolean | |

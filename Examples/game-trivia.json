@@ -6,7 +6,7 @@
   "category": "Trivia",
   "formats": ["QuestionAnswer", "MultipleChoice", "Points"],
   "rules": "One round is one question. The host awards one point to the first correct answer. The plugin does not grade chat or post the scores.",
-  "defaultPrize": "1,250 Aether Coins",
+  "defaultPrize": "1,250 AC",
   "scoringMethod": "Points",
   "participationMethod": "Open",
   "tellWord": "trivia",

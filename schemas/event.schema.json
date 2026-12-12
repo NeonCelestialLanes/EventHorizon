@@ -35,7 +35,7 @@
     "category": { "enum": ["Welcome", "Announcement", "DjSet", "Game", "Contest", "Giveaway", "Break", "Intermission", "Closing", "Custom"] },
     "format": { "enum": ["MultipleChoice", "QuestionAnswer", "Elimination", "Points", "Tournament", "Voting", "Collection", "Custom"] },
     "scriptCategory": { "enum": ["Welcome", "DjIntroduction", "DjTransition", "GameIntroduction", "GameInstructions", "GameCommentary", "WinnerAnnouncement", "Giveaway", "GeneralAnnouncement", "Closing", "Custom"] },
-    "reward": { "enum": ["Gil", "AetherCoins", "Item", "Custom"] },
+    "reward": { "enum": ["Gil", "AC", "AetherCoins", "Item", "Custom"] },
     "award": { "enum": ["NotAwarded", "Pending", "Awarded"] },
     "venue": {
       "type": "object",

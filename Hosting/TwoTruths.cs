@@ -381,7 +381,7 @@ internal static class TwoTruths
 
         var template = WinnerTemplate(scripts);
         var line = template.Length == 0
-            ? "/yell Congratulations to " + leaders[0].Label + "! You've just won yourself 1,250 Aether Coins! Apparently, spending too much time on Chirper really does pay off!"
+            ? "/yell Congratulations to " + leaders[0].Label + "! You've just won yourself 1,250 AC! Apparently, spending too much time on Chirper really does pay off!"
             : template.Replace("[WINNER]", leaders[0].Label, StringComparison.OrdinalIgnoreCase);
         line = ChatLines.AsShout(line);
         return ScriptSpeech.Fit(line);

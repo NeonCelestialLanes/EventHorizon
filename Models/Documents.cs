@@ -64,7 +64,7 @@ public enum ScriptCategory
 public enum RewardType
 {
     Gil,
-    AetherCoins,
+    AC,
     Item,
     Custom,
 }

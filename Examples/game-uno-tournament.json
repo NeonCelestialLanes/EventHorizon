@@ -6,7 +6,7 @@
   "category": "Tabletop",
   "formats": ["Tournament"],
   "rules": "Open registration, then players send the host a tell that says Uno. Generate the bracket when sign-ups are done. Click a name to record that match. The plugin does not deal cards, answer the tell, or hand out the prize.",
-  "defaultPrize": "2,000 Aether Coins",
+  "defaultPrize": "2,000 AC",
   "scoringMethod": "Single elimination",
   "participationMethod": "Sign up",
   "tellWord": "uno",

@@ -128,10 +128,10 @@ internal static class SendOrDelete
         if (!string.IsNullOrWhiteSpace(game.PrizeId))
             prize = ev.Prizes.FirstOrDefault(item => item.PrizeId == game.PrizeId);
         prize ??= ev.Prizes.FirstOrDefault(item => string.Equals(item.GameInstanceId, game.InstanceId, StringComparison.Ordinal));
-        if (prize is { RewardType: RewardType.AetherCoins, Amount: decimal amount })
-            return amount.ToString("#,0", CultureInfo.GetCultureInfo("en-US")) + " Aether Coins";
+        if (prize is { RewardType: RewardType.AC, Amount: decimal amount })
+            return amount.ToString("#,0", CultureInfo.GetCultureInfo("en-US")) + " AC";
         if (prize is not null)
             return Labels.Reward(prize);
-        return "1,250 Aether Coins";
+        return "1,250 AC";
     }
 }

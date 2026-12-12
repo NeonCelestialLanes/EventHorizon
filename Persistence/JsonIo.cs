@@ -81,6 +81,9 @@ internal sealed class LooseEnumConverter<T> : JsonConverter<T>
                 return Enum.Parse<T>(name);
         }
 
+        if (typeof(T) == typeof(Models.RewardType) && key is "aethercoins" or "aethercoin")
+            return (T)(object)Models.RewardType.AC;
+
         throw new JsonException($"'{raw}' is not a valid {typeof(T).Name}. Use one of: {string.Join(", ", Enum.GetNames<T>())}.");
     }
 
@@ -143,7 +146,7 @@ internal static partial class Labels
         return prize.RewardType switch
         {
             Models.RewardType.Gil => string.IsNullOrWhiteSpace(amount) ? "Gil" : amount + " gil",
-            Models.RewardType.AetherCoins => string.IsNullOrWhiteSpace(amount) ? "Aether coins" : amount + " aether coins",
+            Models.RewardType.AC => string.IsNullOrWhiteSpace(amount) ? "AC" : amount + " AC",
             _ => string.IsNullOrWhiteSpace(amount) ? label : amount + " " + label,
         };
     }

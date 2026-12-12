@@ -136,12 +136,12 @@ internal static class UnoTournament
     public static string PrizeLabel(EventDocument ev, GameInstance game)
     {
         var prize = PrizeFor(ev, game);
-        if (prize is { RewardType: RewardType.AetherCoins, Amount: decimal amount })
-            return amount.ToString("#,0", CultureInfo.GetCultureInfo("en-US")) + " Aether Coins";
+        if (prize is { RewardType: RewardType.AC, Amount: decimal amount })
+            return amount.ToString("#,0", CultureInfo.GetCultureInfo("en-US")) + " AC";
         if (prize is not null)
             return Labels.Reward(prize);
 
-        return "2,000 Aether Coins";
+        return "2,000 AC";
     }
 
     public static string Announcement(string champion, string prize) =>
