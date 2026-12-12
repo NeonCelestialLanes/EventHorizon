@@ -22,7 +22,7 @@ internal static class ReleaseNotes
     [
         new ReleaseNote
         {
-            Version = "1.0.10",
+            Version = "1.0.11",
             Title = "Uno tables split evenly.",
             Sections =
             [
