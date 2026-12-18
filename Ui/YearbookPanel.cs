@@ -78,7 +78,7 @@ internal static class YearbookPanel
         Chrome.Section("Question");
         if (round is null)
         {
-            Chrome.Muted("Add questions in the games library. The round title is the prize. Write safe in the host notes for a guaranteed rung.");
+            Chrome.Muted("This game file has no questions. Import it again with the questions filled in.");
             return;
         }
 

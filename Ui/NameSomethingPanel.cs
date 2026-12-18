@@ -17,7 +17,7 @@ internal static class NameSomethingPanel
         {
             Chrome.Section("Question");
             if (game.Rounds.Count == 0)
-                Chrome.Muted("Add questions in the games library. Start each answer with its points, like 30 Hello.");
+                Chrome.Muted("This game file has no questions. Start each answer with its points, like 30 Hello, then import it again.");
             else
                 ImGui.TextColored(ThemeHolder.Gold, NameSomething.ScoreBody(progress));
             return;

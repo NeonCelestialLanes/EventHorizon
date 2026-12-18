@@ -31,7 +31,7 @@ internal static class SyncPanel
                 if (Chrome.Button("Copy address##sync"))
                 {
                     ImGui.SetClipboardText(sync.Direct);
-                    app.Note("Copied the address for a planner who is not on your network.");
+                    app.Note("Copied the address. It only works for a planner on your home network. Everyone else uses the code.");
                 }
             }
 
