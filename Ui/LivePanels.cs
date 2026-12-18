@@ -1355,7 +1355,7 @@ internal static class LiveHostPanel
             if (!string.IsNullOrWhiteSpace(dj.IntroText))
                 ImGui.SetClipboardText(dj.IntroText);
             else
-                app.Note(dj.Name + " has no introduction text yet. Add it on the DJ tab.");
+                app.Note(dj.Name + " has no introduction text in the event file.");
         }
 
         foreach (var contest in ev.Contests.Where(contest => contest.Clues.Count > 0))
@@ -1741,7 +1741,7 @@ internal sealed class GameWindow : Dalamud.Interface.Windowing.Window
             : ev.Games.FirstOrDefault(item => item.InstanceId == state.OpenGameInstanceId);
         if (game is null)
         {
-            Chrome.Muted("Choose a game from the Games tab.");
+            Chrome.Muted("Choose a game from the Games page.");
             ImGui.SetWindowFontScale(1f);
             return;
         }

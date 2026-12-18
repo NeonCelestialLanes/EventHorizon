@@ -81,6 +81,12 @@ internal static class Yearbook
         return title.Length == 0 ? "this rung" : title;
     }
 
+    public static string CallName(GameInstance game)
+    {
+        var name = (game.Name ?? "").Trim().TrimEnd('!', '?', '.', ',', ':', ';', ' ');
+        return name.Length == 0 ? "Yearbook: Scrollback" : name;
+    }
+
     public static string Bank(GameInstance game, GameProgress progress)
     {
         var live = View(progress);
@@ -318,7 +324,7 @@ internal static class Yearbook
 
         var live = View(progress);
         var number = Math.Clamp(progress.RoundIndex, 0, Math.Max(0, game.Rounds.Count - 1)) + 1;
-        var parts = new List<string> { "Yearbook: Scrollback, question " + number + " for " + Label(round) + "." };
+        var parts = new List<string> { CallName(game) + ", question " + number + " for " + Label(round) + "." };
         var prompt = (round.Prompt ?? "").Trim();
         if (prompt.Length > 0)
             parts.Add(prompt);
@@ -352,11 +358,12 @@ internal static class Yearbook
         var live = View(progress);
         var seat = string.IsNullOrWhiteSpace(live.Seat) ? "The hot seat" : live.Seat.Trim();
         var prize = Bank(game, progress);
+        var name = CallName(game);
         return live.Outcome switch
         {
-            "win" => seat + " cleared Yearbook: Scrollback and takes " + prize + "!",
-            "walk" => seat + " walks away from Yearbook: Scrollback with " + prize + "!",
-            "miss" => seat + " missed Yearbook: Scrollback and drops to " + prize + ".",
+            "win" => seat + " cleared " + name + " and takes " + prize + "!",
+            "walk" => seat + " walks away from " + name + " with " + prize + "!",
+            "miss" => seat + " missed " + name + " and drops to " + prize + ".",
             _ => "",
         };
     }

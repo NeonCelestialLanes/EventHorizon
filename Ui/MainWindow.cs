@@ -59,9 +59,6 @@ internal sealed partial class MainWindow : Window
         this.Nav("Schedule", "Events");
         this.Nav("Live Host", "Live");
         this.Nav("Games", "Play");
-        NavHeading("Plan a Party");
-        this.Nav("Games", "Games");
-        this.Nav("Scripts", "Scripts");
         this.Nav("Prizes", "Prizes");
         this.Nav("Notes", "Notes");
         var spacing = ImGui.GetStyle().ItemSpacing.Y;
@@ -90,13 +87,8 @@ internal sealed partial class MainWindow : Window
                 LiveHostPanel.Draw(this.app, poppedOut: false);
                 break;
             case "Play":
+                GamePicker.Draw(this.app, this);
                 LiveHostPanel.DrawGames(this.app);
-                break;
-            case "Games":
-                LibraryPanel.DrawGames(this.app, this);
-                break;
-            case "Scripts":
-                LibraryPanel.DrawScripts(this.app, this);
                 break;
             case "Prizes":
                 PrizePanel.Draw(this.app, this.app.Store.SelectedEvent());
@@ -331,14 +323,6 @@ internal sealed partial class MainWindow : Window
     {
         var center = ImGui.GetWindowPos() + (ImGui.GetWindowSize() * 0.5f);
         ImGui.SetNextWindowPos(center, ImGuiCond.Appearing, new Vector2(0.5f, 0.5f));
-    }
-
-    private static void NavHeading(string label)
-    {
-        ImGui.Dummy(new Vector2(1f, 10f));
-        ImGui.PushStyleColor(ImGuiCol.Text, ThemeHolder.Muted);
-        ImGui.TextUnformatted(label);
-        ImGui.PopStyleColor();
     }
 }
 

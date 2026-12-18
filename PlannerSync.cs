@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Net;
+using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Net.NetworkInformation;
@@ -88,6 +89,7 @@ internal sealed class PlannerSync : IDisposable
         var token = tokenSource.Token;
         _ = Task.Run(() => this.AcceptLoop(listen, token));
         _ = Task.Run(() => this.BeaconLoop(code, port, token));
+        _ = Task.Run(() => this.RelayLoop(code, true, token));
         this.pending = true;
         this.nextSendUtc = DateTime.UtcNow;
     }
@@ -115,14 +117,32 @@ internal sealed class PlannerSync : IDisposable
         this.Code = code;
         this.Error = null;
         this.Status = host is null
-            ? "Looking for " + Pretty(code) + " on your network."
+            ? "Looking for " + Pretty(code) + "."
             : "Connecting to " + host + ".";
         var token = tokenSource.Token;
-        _ = Task.Run(() => this.SeekLoop(code, host, port, token));
+        _ = Task.Run(() => host is null ? this.FindAny(code, token) : this.SeekLoop(code, host, port, token));
     }
 
     public void Stop()
     {
+        if (this.IsHost && this.relayOn && this.Code is { } closing)
+        {
+            var url = RelayBase + closing + "/close?me=" + this.origin;
+            _ = Task.Run(async () =>
+            {
+                try
+                {
+                    using var reply = await Http.PostAsync(url, null).ConfigureAwait(false);
+                }
+                catch (Exception)
+                {
+                    // The room closes by itself later.
+                }
+            });
+        }
+
+        this.outbox.Clear();
+        this.relayOthers = 0;
         this.Sharing = false;
         this.IsHost = false;
         this.Code = null;
@@ -166,7 +186,12 @@ internal sealed class PlannerSync : IDisposable
     public void Pump()
     {
         while (this.inbox.TryDequeue(out var line))
-            this.ApplyLine(line);
+        {
+            if (line.StartsWith('\u0001'))
+                this.ApplyLine(line[1..], true);
+            else
+                this.ApplyLine(line, false);
+        }
 
         if (!this.pending || !this.Sharing || DateTime.UtcNow < this.nextSendUtc)
             return;
@@ -228,7 +253,7 @@ internal sealed class PlannerSync : IDisposable
         this.pending = true;
     }
 
-    private void ApplyLine(string line)
+    private void ApplyLine(string line, bool fromRelay)
     {
         SyncMessage? message;
         try
@@ -298,7 +323,7 @@ internal sealed class PlannerSync : IDisposable
         }
 
         if (this.IsHost)
-            this.SendRaw(line, message.Origin);
+            this.SendRaw(line, message.Origin, toRelay: !fromRelay);
     }
 
     private void Broadcast(long revision)
@@ -329,8 +354,11 @@ internal sealed class PlannerSync : IDisposable
         return JsonSerializer.Serialize(message, Line);
     }
 
-    private void SendRaw(string line, string? exceptOrigin)
+    private void SendRaw(string line, string? exceptOrigin, bool toRelay = true)
     {
+        if (this.relayOn && toRelay && (!this.IsHost || this.relayOthers > 0))
+            this.outbox.Enqueue(line);
+
         List<Peer> copy;
         lock (this.gate)
             copy = this.peers.ToList();
@@ -386,7 +414,7 @@ internal sealed class PlannerSync : IDisposable
             lock (this.gate)
             {
                 this.peers.Add(peer);
-                this.Others = this.peers.Count;
+                this.Others = this.peers.Count + this.relayOthers;
             }
 
             this.pending = true;
@@ -399,7 +427,7 @@ internal sealed class PlannerSync : IDisposable
             lock (this.gate)
             {
                 this.peers.Remove(peer);
-                this.Others = this.peers.Count;
+                this.Others = this.peers.Count + this.relayOthers;
             }
 
             this.RefreshHostStatus();
@@ -425,7 +453,7 @@ internal sealed class PlannerSync : IDisposable
                 if (found is null || token.IsCancellationRequested)
                 {
                     if (this.Sharing)
-                        this.Error = "No planner with that code is on this network. Paste the longer address they copied. If Windows asks, allow the game on private networks.";
+                        this.Error = "No planner is sharing that code right now. Check the code with the host.";
                     return;
                 }
 
@@ -867,6 +895,183 @@ internal sealed class PlannerSync : IDisposable
                 // Already closed.
             }
         }
+    }
+
+    // Planners on different networks meet through the Community Desk site. Only a six-letter code and the shared event pass through it.
+    internal static string RelayBase { get; set; } = "https://community-desk.mikh-aliapoh.workers.dev/eh/r/";
+
+    private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(20) };
+
+    private readonly ConcurrentQueue<string> outbox = new();
+    private volatile bool relayOn;
+    private int relayOthers;
+
+    private async Task FindAny(string code, CancellationToken token)
+    {
+        this.Status = "Looking for " + Pretty(code) + ".";
+        long? seq = null;
+        try
+        {
+            using var reply = await Http.GetAsync(RelayBase + code + "?me=" + this.origin + "&after=-1", token).ConfigureAwait(false);
+            if (reply.IsSuccessStatusCode)
+            {
+                var poll = JsonSerializer.Deserialize<RelayPoll>(await reply.Content.ReadAsStringAsync(token).ConfigureAwait(false));
+                if (poll is { Open: true })
+                    seq = poll.Seq;
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+        catch (Exception)
+        {
+            // No internet. Try the home network instead.
+        }
+
+        if (token.IsCancellationRequested)
+            return;
+        if (seq is not null)
+            await this.RelayLoop(code, false, token, seq.Value).ConfigureAwait(false);
+        else
+            await this.SeekLoop(code, null, 0, token).ConfigureAwait(false);
+    }
+
+    private async Task RelayLoop(string code, bool host, CancellationToken token, long after = 0)
+    {
+        var url = RelayBase + code;
+        const string offline = "Sync lost its internet connection. Trying again.";
+        try
+        {
+            while (host)
+            {
+                try
+                {
+                    using var open = await Http.PostAsync(url + "/open?me=" + this.origin, null, token).ConfigureAwait(false);
+                    if (open.IsSuccessStatusCode)
+                    {
+                        after = JsonSerializer.Deserialize<RelayPoll>(await open.Content.ReadAsStringAsync(token).ConfigureAwait(false))?.Seq ?? 0;
+                        break;
+                    }
+
+                    if ((int)open.StatusCode == 409)
+                        return;
+                }
+                catch (OperationCanceledException)
+                {
+                    return;
+                }
+                catch (Exception)
+                {
+                    // No internet yet. The home network still works.
+                }
+
+                await Task.Delay(15000, token).ConfigureAwait(false);
+            }
+
+            this.relayOn = true;
+            if (!host)
+            {
+                this.Status = "Connected. Waiting for the event.";
+                this.Others = 1;
+            }
+
+            var beat = 0;
+            while (!token.IsCancellationRequested)
+            {
+                var quick = false;
+                try
+                {
+                    while (this.outbox.TryDequeue(out var line))
+                    {
+                        using var body = new StringContent(line, Encoding.UTF8, "application/json");
+                        using var sent = await Http.PostAsync(url + "?me=" + this.origin, body, token).ConfigureAwait(false);
+                        if (!sent.IsSuccessStatusCode)
+                            this.pending = true;
+                    }
+
+                    using var reply = await Http.GetAsync(url + "?me=" + this.origin + "&after=" + after + (beat++ % 4 == 0 ? "&hb=1" : ""), token).ConfigureAwait(false);
+                    reply.EnsureSuccessStatusCode();
+                    var poll = JsonSerializer.Deserialize<RelayPoll>(await reply.Content.ReadAsStringAsync(token).ConfigureAwait(false));
+                    if (poll is null)
+                        continue;
+                    if (this.Error == offline)
+                        this.Error = null;
+                    if (!poll.Open)
+                    {
+                        if (host)
+                        {
+                            using var again = await Http.PostAsync(url + "/open?me=" + this.origin, null, token).ConfigureAwait(false);
+                            continue;
+                        }
+
+                        this.Status = "The host stopped sharing.";
+                        this.Others = 0;
+                        return;
+                    }
+
+                    foreach (var line in poll.Lines)
+                        this.inbox.Enqueue("\u0001" + line);
+                    quick = poll.Lines.Count > 0;
+                    after = poll.Seq;
+                    var before = this.relayOthers;
+                    this.relayOthers = poll.Others;
+                    if (host)
+                    {
+                        lock (this.gate)
+                            this.Others = this.peers.Count + poll.Others;
+                        if (poll.Others > before)
+                        {
+                            this.pending = true;
+                            this.nextSendUtc = DateTime.UtcNow;
+                        }
+
+                        this.RefreshHostStatus();
+                    }
+                    else
+                    {
+                        this.Others = Math.Max(1, poll.Others);
+                    }
+                }
+                catch (OperationCanceledException)
+                {
+                    return;
+                }
+                catch (Exception)
+                {
+                    this.Error = offline;
+                    this.pending = true;
+                    await Task.Delay(3000, token).ConfigureAwait(false);
+                    continue;
+                }
+
+                await Task.Delay(quick ? 300 : 1500, token).ConfigureAwait(false);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // Stopped.
+        }
+        finally
+        {
+            this.relayOn = false;
+            this.relayOthers = 0;
+        }
+    }
+
+    private sealed class RelayPoll
+    {
+        [System.Text.Json.Serialization.JsonPropertyName("open")]
+        public bool Open { get; set; }
+
+        [System.Text.Json.Serialization.JsonPropertyName("seq")]
+        public long Seq { get; set; }
+
+        [System.Text.Json.Serialization.JsonPropertyName("others")]
+        public int Others { get; set; }
+
+        [System.Text.Json.Serialization.JsonPropertyName("lines")]
+        public List<string> Lines { get; set; } = [];
     }
 
     private sealed class SyncMessage

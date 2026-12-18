@@ -149,6 +149,13 @@ internal static class SettingsPanel
             Save(app);
         }
 
+        var auto = config.AutoAdvance;
+        if (Switch("Move on by the clock", "Go to the next block at its start time. Everyone syncing moves too.", ref auto))
+        {
+            config.AutoAdvance = auto;
+            Save(app);
+        }
+
         var localTime = config.ShowComputerLocalTime;
         if (Switch("Local time", "Also show this computer's clock", ref localTime))
         {

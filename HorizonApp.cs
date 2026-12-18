@@ -51,13 +51,7 @@ internal sealed class UiSession
 
     public PendingImport? Import { get; set; }
 
-    public string GameSearch { get; set; } = "";
-
     public string ScriptSearch { get; set; } = "";
-
-    public string GameCategory { get; set; } = "All";
-
-    public string ScriptCategory { get; set; } = "All";
 
     public bool ShowArchived { get; set; }
 
@@ -117,15 +111,9 @@ internal sealed class UiSession
 
     public bool RequestGame { get; set; }
 
-    public string? LibraryGameId { get; set; }
-
-    public string? LibraryScriptId { get; set; }
-
     public string? InstanceId { get; set; }
 
     public string? EventScriptId { get; set; }
-
-    public bool EditingGame { get; set; } = true;
 
     public string? Status { get; set; }
 
@@ -138,8 +126,6 @@ internal sealed class UiSession
     public Dictionary<string, int> CopyNext { get; } = new(StringComparer.Ordinal);
 
     public string? FocusScriptId { get; set; }
-
-    public string? EditorId { get; set; }
 
     public string? DueCueId { get; set; }
 
@@ -217,7 +203,7 @@ internal sealed class HorizonApp
             case "reload":
                 return new CommandResult(UiRequest.OpenMain, this.ReloadSelected());
             case "games":
-                this.Store.Config.Section = "Games";
+                this.Store.Config.Section = "Play";
                 this.Store.MarkConfig();
                 this.Store.SaveDirty();
                 return new CommandResult(UiRequest.OpenMain, null);
@@ -271,8 +257,36 @@ internal sealed class HorizonApp
         this.Note("Hosting " + ev.EventName + ".");
     }
 
+    private DateTimeOffset autoChecked;
+    private string? autoEvent;
+
+    public void AutoAdvance(DateTimeOffset now)
+    {
+        var ev = this.Store.SelectedEvent();
+        var last = this.autoChecked;
+        this.autoChecked = now;
+        if (ev is null || !this.Store.Config.AutoAdvance || ev.Status is not EventStatus.Live || this.Store.StateIsCorrupt(ev.EventId))
+            return;
+        if (this.autoEvent != ev.EventId)
+        {
+            this.autoEvent = ev.EventId;
+            return;
+        }
+
+        var state = this.Store.StateFor(ev.EventId);
+        var next = HostController.DueByClock(ev, state, last, now);
+        if (next is null || !HostController.Advance(ev, state))
+            return;
+
+        this.Store.MarkState(ev.EventId);
+        this.Store.SaveDirty();
+        this.Session.QuietCueId = next.ActivityId;
+        this.Note("Moved on to " + (string.IsNullOrWhiteSpace(next.Title) ? "the next block" : next.Title) + " on schedule.");
+    }
+
     public void WatchCue(DateTimeOffset now)
     {
+        this.AutoAdvance(now);
         var ev = this.Store.SelectedEvent();
         if (ev is null || ev.Status is EventStatus.Completed or EventStatus.Archived)
         {

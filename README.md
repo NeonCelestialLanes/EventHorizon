@@ -110,7 +110,9 @@ Trivia and Two Truths only score players who registered with a tell, and only wh
 
 On the dashboard or in Settings, press **Create sync code** and give that code to the other planners. They paste it into **Join with a code**.
 
-The short code works on the same network. **Copy address** is the longer line for a planner who is somewhere else. Windows may ask to allow Event Horizon on private networks. Allow it, or the other planner cannot connect.
+The code works for planners anywhere. It connects through the Community Desk site, and only the shared event passes through it. If the internet is down, the code still works on the same home network, and **Copy address** gives the longer line for that.
+
+At each block's start time, everyone moves on to it together. Turn this off in Settings with **Move on by the clock**. Going back by hand still works.
 
 Edits go both ways: the schedule, scripts, games, bracket, scores, and the live show. The latest save is what everyone sees. Chat is never posted.
 

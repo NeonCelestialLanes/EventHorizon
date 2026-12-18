@@ -34,6 +34,8 @@ internal sealed class HorizonConfig
 
     public bool ShowComputerLocalTime { get; set; }
 
+    public bool AutoAdvance { get; set; } = true;
+
     public string? SelectedEventId { get; set; }
 
     public int BackupCount { get; set; } = 12;

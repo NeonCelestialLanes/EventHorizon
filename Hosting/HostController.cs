@@ -135,6 +135,20 @@ internal static class HostController
         return true;
     }
 
+    // The next block whose start time passed between two checks. Only a crossing counts, so a planner can still go back by hand.
+    public static ScheduleActivity? DueByClock(EventDocument ev, LiveEventState state, DateTimeOffset last, DateTimeOffset now)
+    {
+        if (!state.Hosting || string.IsNullOrWhiteSpace(state.CurrentActivityId) || now < last || now - last > TimeSpan.FromMinutes(2))
+            return null;
+
+        var next = ScriptSpeech.NextActivity(ev, state);
+        if (next is null)
+            return null;
+
+        var start = EventClock.EffectiveStart(ev, next, state);
+        return start is { } due && due > last && due <= now ? next : null;
+    }
+
     public static bool Previous(EventDocument ev, LiveEventState state)
     {
         var previous = ScriptSpeech.PreviousActivity(ev, state);

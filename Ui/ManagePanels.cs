@@ -24,64 +24,34 @@ internal static class DjPanel
         ImGui.SameLine();
         ImGui.TextUnformatted(upNext?.Name ?? "—");
         Chrome.Muted("Now playing follows the activity you are on. Before the show starts, it follows the clock. Links are never opened.");
-        if (Chrome.Accent("Put the plan on the schedule"))
-            SchedulePanel.PlacePlan(app, ev);
-        ImGui.SameLine();
-        if (Chrome.Button("Add DJ"))
-        {
-            ev.Djs.Add(new DjSlot
-            {
-                DjId = Ids.Unique("dj-", ev.Djs.Select(dj => dj.DjId)),
-                Name = "New DJ",
-                StartTime = ev.StartTime,
-            });
-            app.Store.MarkEvent(ev.EventId);
-        }
+        if (ev.Djs.Count == 0)
+            Chrome.Muted("This event has no DJs.");
 
-        string? remove = null;
         foreach (var dj in ev.Djs)
         {
             ImGui.PushID(dj.DjId);
-            ImGui.BeginChild("dj", new Vector2(0, 320), true);
-            ImGui.TextDisabled(dj.DjId);
-            if (Chrome.Required("Name", dj.Name, value => dj.Name = value))
-                app.Store.MarkEvent(ev.EventId);
-            if (Chrome.Field("Start", dj.StartTime, value => dj.StartTime = value))
-                app.Store.MarkEvent(ev.EventId);
-            if (Chrome.Field("End", dj.EndTime, value => dj.EndTime = value))
-                app.Store.MarkEvent(ev.EventId);
-            if (Chrome.Field("Stream URL", dj.StreamUrl, value => dj.StreamUrl = value, 400))
-                app.Store.MarkEvent(ev.EventId);
-            if (!string.IsNullOrWhiteSpace(dj.StreamUrl) && Chrome.Button("Copy URL"))
-                ImGui.SetClipboardText(dj.StreamUrl);
-            if (Chrome.Area("Introduction", dj.IntroText, value => dj.IntroText = value, 70))
-                app.Store.MarkEvent(ev.EventId);
-            if (!string.IsNullOrWhiteSpace(dj.IntroText) && Chrome.Button("Copy introduction"))
-                ImGui.SetClipboardText(dj.IntroText);
-            if (Chrome.Area("Transition", dj.TransitionText, value => dj.TransitionText = value, 70))
-                app.Store.MarkEvent(ev.EventId);
-            if (!string.IsNullOrWhiteSpace(dj.TransitionText) && Chrome.Button("Copy transition"))
-                ImGui.SetClipboardText(dj.TransitionText);
-            if (Chrome.Field("Intro script id", dj.IntroScriptId, value => dj.IntroScriptId = value))
-                app.Store.MarkEvent(ev.EventId);
-            if (Chrome.Field("Transition script id", dj.TransitionScriptId, value => dj.TransitionScriptId = value))
-                app.Store.MarkEvent(ev.EventId);
+            Chrome.Section(dj.Name);
+            if (!string.IsNullOrWhiteSpace(dj.StartTime))
+                ImGui.TextDisabled(EventClock.FormatClock(ev.Date, dj.StartTime, ev.Timezone) + " – " + EventClock.FormatClock(ev.Date, dj.EndTime, ev.Timezone));
+            Copy(dj.StreamUrl, "Copy URL");
+            Copy(dj.IntroText, "Copy introduction");
+            Copy(dj.TransitionText, "Copy transition");
             OpenScript(app, ev, dj.IntroScriptId, "Open introduction script");
-            ImGui.SameLine();
             OpenScript(app, ev, dj.TransitionScriptId, "Open transition script");
-            if (Chrome.Area("Notes", dj.Notes, value => dj.Notes = value, 50))
-                app.Store.MarkEvent(ev.EventId);
-            if (Chrome.Tone("Remove DJ", ThemeHolder.Red))
-                remove = dj.DjId;
-            ImGui.EndChild();
+            if (!string.IsNullOrWhiteSpace(dj.Notes))
+                Chrome.Muted(dj.Notes);
             ImGui.PopID();
         }
+    }
 
-        if (remove is not null)
-        {
-            ev.Djs.RemoveAll(dj => dj.DjId == remove);
-            app.Store.MarkEvent(ev.EventId);
-        }
+    private static void Copy(string? text, string label)
+    {
+        if (string.IsNullOrWhiteSpace(text))
+            return;
+
+        ImGui.TextWrapped(text);
+        if (Chrome.Button(label))
+            ImGui.SetClipboardText(text);
     }
 
     private static void OpenScript(HorizonApp app, EventDocument ev, string? scriptId, string label)
@@ -89,6 +59,7 @@ internal static class DjPanel
         if (string.IsNullOrWhiteSpace(scriptId) || Chrome.Button(label) == false)
             return;
 
+        app.Session.ScriptSearch = "";
         app.Session.EventScriptId = scriptId;
         app.Store.Config.WorkspaceTab = "Scripts";
         app.Store.MarkConfig();
@@ -102,66 +73,38 @@ internal static class ContestPanel
     public static void Draw(HorizonApp app, EventDocument ev)
     {
         var state = app.Store.StateFor(ev.EventId);
-        Chrome.Muted("Contests can run all night without a schedule block. Clues stay hidden until you reveal them.");
-        if (Chrome.Button("Add contest"))
-        {
-            ev.Contests.Add(new ContestEntry
-            {
-                ContestId = Ids.Unique("cst-", ev.Contests.Select(contest => contest.ContestId)),
-                Title = "New contest",
-                ContestType = "Custom",
-                WinnerMethod = "Manual",
-            });
-            app.Store.MarkEvent(ev.EventId);
-        }
+        Chrome.Muted("Clues stay hidden until you reveal them.");
+        if (ev.Contests.Count == 0)
+            Chrome.Muted("This event has no contests.");
 
-        string? remove = null;
         foreach (var contest in ev.Contests)
         {
             ImGui.PushID(contest.ContestId);
-            ImGui.BeginChild("contest", new Vector2(0, 360), true);
-            if (Chrome.Required("Title", contest.Title, value => contest.Title = value))
-                app.Store.MarkEvent(ev.EventId);
-            if (Chrome.Field("Type", contest.ContestType, value => contest.ContestType = value))
-                app.Store.MarkEvent(ev.EventId);
-            ImGui.TextDisabled("Screenshot, GPose, Collection, Scavenger, Raffle, Creative, or anything else.");
+            Chrome.Section(string.IsNullOrWhiteSpace(contest.Title) ? "Contest" : contest.Title);
+            Chrome.Line("Type", contest.ContestType);
+            if (!string.IsNullOrWhiteSpace(contest.StartTime))
+                Chrome.Line("Starts", EventClock.FormatClock(ev.Date, contest.StartTime, ev.Timezone));
+            if (!string.IsNullOrWhiteSpace(contest.Deadline))
+                Chrome.Line("Deadline", EventClock.FormatClock(ev.Date, contest.Deadline, ev.Timezone));
+            Chrome.Line("How to enter", contest.SubmissionMethod);
+            Chrome.Line("How a winner is chosen", contest.WinnerMethod);
+            if (!string.IsNullOrWhiteSpace(contest.Rules))
+                ImGui.TextWrapped(contest.Rules);
             if ((contest.ContestType ?? "").Contains("collect", StringComparison.OrdinalIgnoreCase))
                 Chrome.Muted("A tell with every clue word counts. Capitalization and word order do not matter. Nothing is sent back.");
-            if (Chrome.Area("Rules", contest.Rules, value => contest.Rules = value, 60))
-                app.Store.MarkEvent(ev.EventId);
-            if (Chrome.Field("Starts", contest.StartTime, value => contest.StartTime = value))
-                app.Store.MarkEvent(ev.EventId);
-            if (Chrome.Field("Deadline", contest.Deadline, value => contest.Deadline = value))
-                app.Store.MarkEvent(ev.EventId);
-            if (Chrome.Field("Prize id", contest.PrizeId, value => contest.PrizeId = value))
-                app.Store.MarkEvent(ev.EventId);
-            if (Chrome.Field("How to enter", contest.SubmissionMethod, value => contest.SubmissionMethod = value))
-                app.Store.MarkEvent(ev.EventId);
-            if (Chrome.Field("How a winner is chosen", contest.WinnerMethod, value => contest.WinnerMethod = value))
-                app.Store.MarkEvent(ev.EventId);
+            if (!string.IsNullOrWhiteSpace(contest.Notes))
+                Chrome.Muted(contest.Notes);
             var winner = HostController.ContestWinner(state, contest) ?? "";
-            if (Chrome.Required("Winner", winner, value =>
-                {
-                    state.ContestWinners[contest.ContestId] = value;
-                    app.Store.QueueState(ev.EventId);
-                }))
-            {
-                /* saved above */
-            }
+            if (Chrome.Required("Winner", winner, value => state.ContestWinners[contest.ContestId] = value))
+                app.Store.QueueState(ev.EventId);
 
-            if (Chrome.Area("Notes", contest.Notes, value => contest.Notes = value, 50))
-                app.Store.MarkEvent(ev.EventId);
-            Chrome.Section("Clues");
-            string? removeClue = null;
             foreach (var clue in contest.Clues)
             {
                 ImGui.PushID(clue.ClueId);
                 var revealed = state.RevealedClueIds.Contains(clue.ClueId);
-                ImGui.TextUnformatted(revealed ? clue.Content : "Hidden until you reveal it");
+                ImGui.TextWrapped(revealed ? clue.Content : "Hidden until you reveal it");
                 if (!string.IsNullOrWhiteSpace(clue.RevealTime))
                     ImGui.TextDisabled("Suggested reveal " + EventClock.FormatClock(ev.Date, clue.RevealTime, ev.Timezone));
-                if (revealed && Chrome.Area("Clue", clue.Content, value => clue.Content = value ?? "", 40))
-                    app.Store.MarkEvent(ev.EventId);
                 if (Chrome.Button(revealed ? "Hide clue" : "Reveal clue"))
                 {
                     if (revealed)
@@ -171,38 +114,10 @@ internal static class ContestPanel
                     app.Store.MarkState(ev.EventId);
                 }
 
-                ImGui.SameLine();
-                if (Chrome.Button("Remove clue"))
-                    removeClue = clue.ClueId;
                 ImGui.PopID();
             }
 
-            if (removeClue is not null)
-            {
-                contest.Clues.RemoveAll(clue => clue.ClueId == removeClue);
-                app.Store.MarkEvent(ev.EventId);
-            }
-
-            if (Chrome.Button("Add clue"))
-            {
-                contest.Clues.Add(new ContestClue
-                {
-                    ClueId = Ids.Unique("clu-", contest.Clues.Select(clue => clue.ClueId)),
-                    Content = "New clue",
-                });
-                app.Store.MarkEvent(ev.EventId);
-            }
-
-            if (Chrome.Tone("Remove contest", ThemeHolder.Red))
-                remove = contest.ContestId;
-            ImGui.EndChild();
             ImGui.PopID();
-        }
-
-        if (remove is not null)
-        {
-            ev.Contests.RemoveAll(contest => contest.ContestId == remove);
-            app.Store.MarkEvent(ev.EventId);
         }
     }
 }
@@ -229,58 +144,17 @@ internal static class PrizePanel
         ImGui.SameLine();
         Chrome.Badge((ev.Prizes.Count - awarded) + " outstanding", ThemeHolder.Pink);
         Chrome.Muted("Winners are saved with live progress, separate from the reusable event file. Nothing is traded or mailed in game.");
-        if (Chrome.Accent("Put the plan on the schedule"))
-            SchedulePanel.PlacePlan(app, ev);
-        ImGui.SameLine();
-        if (Chrome.Button("Add prize"))
-        {
-            ev.Prizes.Add(new PrizeEntry
-            {
-                PrizeId = Ids.Unique("prz-", ev.Prizes.Select(prize => prize.PrizeId)),
-                RewardType = RewardType.Custom,
-                RewardName = "Prize",
-            });
-            app.Store.MarkEvent(ev.EventId);
-        }
-
-        string? remove = null;
         foreach (var prize in ev.Prizes)
         {
             ImGui.PushID(prize.PrizeId);
             var progress = HostController.Prize(state, prize);
-            ImGui.BeginChild("prize", new Vector2(0, 280), true);
+            ImGui.BeginChild("prize", new Vector2(0, 220), true);
             var gameName = GameName(ev, prize);
             if (gameName.Length > 0)
                 ImGui.TextUnformatted(gameName);
             ImGui.TextUnformatted(Labels.Reward(prize));
-            var type = prize.RewardType;
-            if (Chrome.EnumBox("Reward", ref type))
-            {
-                prize.RewardType = type;
-                app.Store.MarkEvent(ev.EventId);
-            }
-
-            if (Chrome.Field("Name", prize.RewardName, value => prize.RewardName = value))
-                app.Store.MarkEvent(ev.EventId);
-            var amount = prize.Amount?.ToString("0.##") ?? "";
-            if (Chrome.Required("Amount", amount, value =>
-                {
-                    if (string.IsNullOrWhiteSpace(value))
-                        prize.Amount = null;
-                    else if (decimal.TryParse(value, out var number))
-                        prize.Amount = number;
-                }))
-                app.Store.MarkEvent(ev.EventId);
-            var multiple = prize.AllowMultipleWinners;
-            if (ImGui.Checkbox("Allow multiple winners", ref multiple))
-            {
-                prize.AllowMultipleWinners = multiple;
-                app.Store.MarkEvent(ev.EventId);
-            }
-            if (Chrome.Field("Game id", prize.GameInstanceId, value => prize.GameInstanceId = value))
-                app.Store.MarkEvent(ev.EventId);
-            if (Chrome.Field("Contest id", prize.ContestId, value => prize.ContestId = value))
-                app.Store.MarkEvent(ev.EventId);
+            if (!string.IsNullOrWhiteSpace(prize.Notes))
+                Chrome.Muted(prize.Notes);
             var status = progress.Status;
             if (Chrome.EnumBox("Award status", ref status))
             {
@@ -323,19 +197,10 @@ internal static class PrizePanel
                 app.Store.MarkState(ev.EventId);
             }
 
-            if (Chrome.Area("Notes", prize.Notes, value => prize.Notes = value, 40))
-                app.Store.MarkEvent(ev.EventId);
-            if (Chrome.Tone("Remove prize", ThemeHolder.Red))
-                remove = prize.PrizeId;
             ImGui.EndChild();
             ImGui.PopID();
         }
 
-        if (remove is not null)
-        {
-            ev.Prizes.RemoveAll(prize => prize.PrizeId == remove);
-            app.Store.MarkEvent(ev.EventId);
-        }
     }
 
     private static string GameName(EventDocument ev, PrizeEntry prize)

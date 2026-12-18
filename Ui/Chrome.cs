@@ -22,6 +22,16 @@ internal static class Chrome
         ImGui.PopStyleColor();
     }
 
+    public static void Line(string label, string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+            return;
+
+        ImGui.TextDisabled(label);
+        ImGui.SameLine();
+        ImGui.TextWrapped(value);
+    }
+
     public static void Badge(string text, Vector4 color)
     {
         var pad = new Vector2(8f, 2f);

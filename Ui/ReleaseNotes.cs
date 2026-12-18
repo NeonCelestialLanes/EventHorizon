@@ -22,6 +22,33 @@ internal static class ReleaseNotes
     [
         new ReleaseNote
         {
+            Version = "1.0.12",
+            Title = "Sync from anywhere, and the schedule moves everyone.",
+            Sections =
+            [
+                new ReleaseSection
+                {
+                    Heading = "New",
+                    Lines =
+                    [
+                        "A sync code now works for planners on any network, not just your home one.",
+                        "Next, starting a block and live progress reach every planner within a couple of seconds.",
+                        "Move on by the clock: at each block's start time everyone moves on together. Turn it off in Settings.",
+                    ],
+                },
+                new ReleaseSection
+                {
+                    Heading = "Changed",
+                    Lines =
+                    [
+                        "The party and game builders are gone. Plan events in the Community Desk and import them.",
+                        "The hot seat now shouts the real game name.",
+                    ],
+                },
+            ],
+        },
+        new ReleaseNote
+        {
             Version = "1.0.11",
             Title = "Uno tables split evenly.",
             Sections =

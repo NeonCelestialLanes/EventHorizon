@@ -28,7 +28,7 @@ internal static class DashboardPanel
             .ToList();
         if (events.Count == 0)
         {
-            Chrome.Muted("No events yet. Create one in My Events, or import a JSON file.");
+            Chrome.Muted("No events yet. Import an event file on the Schedule page.");
             return;
         }
 
@@ -198,14 +198,7 @@ internal static class EventsPanel
             return;
         }
 
-        if (Chrome.Accent("Create event"))
-        {
-            app.Store.CreateEvent();
-            app.Note("Created a draft event.");
-        }
-
-        ImGui.SameLine();
-        if (Chrome.Button("Import event"))
+        if (Chrome.Accent("Import event"))
             window.Pick("Import event", path => app.BeginImport("event", path));
         ImGui.SameLine();
         var showArchived = app.Session.ShowArchived;
@@ -232,13 +225,6 @@ internal static class EventsPanel
             ImGui.TextDisabled(EventClock.FormatDate(ev.Date) + "  ·  " + Labels.Location(ev));
             if (Chrome.Button("Open"))
                 app.Select(ev.EventId);
-            ImGui.SameLine();
-            if (Chrome.Button("Duplicate"))
-            {
-                app.Store.Duplicate(ev);
-                app.Note("Duplicated the event. Live progress was not copied.");
-            }
-
             ImGui.SameLine();
             if (Chrome.Button("Export"))
             {
